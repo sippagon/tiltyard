@@ -4,6 +4,7 @@ import { simStep } from './match.js';
 import { render } from '../render/renderer.js';
 import { react } from '../ui/feedback.js';
 import { hud } from '../ui/hud.js';
+import { mouseReady } from '../input/input.js';
 
 /* ---------- Frame ---------- */
 const STEP = 1 / 120;
@@ -31,7 +32,8 @@ export function frame(ms) {
   const dt = min(0.05, (ms - last) / 1000 || 0);
   last = ms;
   if (state.mode === 'play') {
-    advance(dt);
+    /* the fight holds still while the mouse is not captured, so you never fight without aim */
+    if (mouseReady()) advance(dt);
     hud();
   }
   render(dt, ms / 1000);

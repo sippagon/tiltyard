@@ -299,3 +299,19 @@
     bottom: 96px;
   }
 }
+
+#lockhint {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  transform: translateX(-50%);
+  background: var(--red);
+  padding: 12px 18px;
+  text-align: center;
+  max-width: min(420px, 90vw);
+  text-shadow: none;
+}
+#lockhint b {
+  display: block;
+  font-size: 22px;
+}

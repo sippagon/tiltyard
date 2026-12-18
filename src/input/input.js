@@ -79,13 +79,31 @@ export function moves() {
 export const view = $('view'),
   playing = () => state.mode === 'play';
 let wheelT = 0;
-export function grab() {
-  try {
-    const p = view.requestPointerLock();
-    p?.catch?.(() => {});
-  } catch (e) {}
-}
+/* Pointer lock keeps the mouse inside the game while you fight. Browsers can refuse a request (Chrome
+   does for about a second after Esc releases the lock), so the fight waits, with a prompt, until the
+   mouse is locked; the next click on the view tries again. Raw (unaccelerated) mouse input is asked
+   for where the browser supports it, so the same hand movement always turns the same amount. */
+const canLock = 'requestPointerLock' in Element.prototype;
 let locked = false;
+const lockHint = () => {
+  $('lockhint').hidden = !(playing() && canLock && !locked);
+};
+/* true when mouse look can be used: locked, or the browser has no pointer lock at all */
+export const mouseReady = () => locked || !canLock;
+export function grab() {
+  if (!canLock || document.pointerLockElement === view) return;
+  const ask = (opts) => {
+    try {
+      return Promise.resolve(view.requestPointerLock(opts));
+    } catch (e) {
+      return Promise.reject(e);
+    }
+  };
+  ask({ unadjustedMovement: true })
+    .catch((e) => (e?.name === 'NotSupportedError' ? ask() : Promise.reject(e)))
+    .catch(lockHint);
+  lockHint();
+}
 
 /* Wires up event listeners and builds this part of the page. Called once from main.js. */
 export function initInput() {
@@ -116,7 +134,11 @@ export function initInput() {
   view.addEventListener('mousedown', (e) => {
     if (!playing()) return;
     e.preventDefault();
-    if (!document.pointerLockElement) grab();
+    if (!mouseReady()) {
+      /* this click only captures the mouse; it does not also swing */
+      grab();
+      return;
+    }
     if (e.button === 2) {
       state.me.wantBlock = true;
       return;
@@ -140,7 +162,7 @@ export function initInput() {
     if (playing() || state.capturing) e.preventDefault();
   });
   addEventListener('mousemove', (e) => {
-    if (!playing()) return;
+    if (!playing() || !mouseReady()) return;
     const k = 0.0021 * T.sens;
     state.pend[0] -= clamp(e.movementX, -300, 300) * k;
     state.pend[1] -= clamp(e.movementY, -300, 300) * k;
@@ -165,7 +187,9 @@ export function initInput() {
     const l = !!document.pointerLockElement;
     if (locked && !l && playing()) pause();
     locked = l;
+    lockHint();
   });
+  document.addEventListener('pointerlockerror', lockHint);
   addEventListener('blur', () => {
     if (playing()) pause();
   });

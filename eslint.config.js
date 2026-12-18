@@ -18,6 +18,7 @@ const browser = Object.fromEntries(
     'devicePixelRatio',
     'AudioContext',
     'webkitAudioContext',
+    'Element',
   ].map((n) => [n, 'readonly']),
 );
 

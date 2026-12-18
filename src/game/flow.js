@@ -21,7 +21,6 @@ export function play(fresh) {
   moves();
   $('menu').hidden = true;
   $('hud').hidden = false;
-  view.style.cursor = 'none';
   document.activeElement?.blur();
   grab();
 }
