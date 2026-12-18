@@ -175,15 +175,21 @@ export class Fighter {
   attack(k, s) {
     if (this.W.bow) return;
     const st = this.state;
-    if (st === 'idle' || st === 'block') return this.begin(k, s, this.rip > 0 ? 'riposte' : 'normal');
+    if (st === 'idle' || st === 'block') {
+      this.begin(k, s, this.rip > 0 ? 'riposte' : 'normal');
+      /* only an attack started from a held block can counter (as in Chivalry 2) */
+      this.atk.fromBlock = st === 'block';
+      return;
+    }
     /* feint: switch to a different attack at any point before the grunt, once per attack, also from a held attack or a counter */
     if (st === 'windup') {
       if (!this.canFeint() || (this.atk.k === k && this.atk.s === s) || this.st < 7) return;
-      const gt = this.atk.gt;
+      const { gt, fromBlock } = this.atk;
       this.spend(7);
       this.begin(k, s, 'morph');
       this.atk.fe = true;
       this.atk.gt = gt;
+      this.atk.fromBlock = fromBlock;
       emit('morph', {
         f: this,
       });
@@ -196,6 +202,15 @@ export class Fighter {
         t: state.now,
         b: this.nb,
       };
+  }
+  /* chain the queued attack straight on: no recovery, and the side alternates as hitKey chose */
+  combo() {
+    const q = this.queue;
+    this.spend(5);
+    this.begin(q.k, q.s, 'combo', q.sp);
+    emit('combo', {
+      f: this,
+    });
   }
   canFeint() {
     const a = this.atk;
@@ -218,10 +233,11 @@ export class Fighter {
       };
   }
   begin(k, s, mode, sp) {
-    const x = mode === 'combo' ? 0.08 : 0,
-      w = sp
-        ? this.W.sp[0] + T.hold + x
-        : (mode === 'riposte' ? 0.12 : mode === 'morph' ? 0.25 + T.hold : HOLD + T.hold + x) + this.W[k][0],
+    /* a combo winds up exactly like an opening attack: it replaces the recovery of the swing before
+       it (as in Chivalry 2) instead of adding to it */
+    const w = sp
+        ? this.W.sp[0] + T.hold
+        : (mode === 'riposte' ? 0.12 : mode === 'morph' ? 0.25 + T.hold : HOLD + T.hold) + this.W[k][0],
       h = sp ? w - 0.22 : w - this.W[k][0];
     if (sp) this.spend(18);
     this.atk = {
@@ -793,16 +809,12 @@ export class Fighter {
     } else if (s === 'release' && this.t >= this.dur) {
       const a = this.atk;
       if (!a.hit.size) this.spend(9);
-      const q = this.queue;
-      if (q && this.st >= 8) {
-        this.spend(5);
-        this.begin(q.k, q.s, 'combo', q.sp);
-        emit('combo', {
-          f: this,
-        });
-      } else this.set('recovery', this.stat(a)[2] + (a.run ? 0.3 : 0));
+      if (this.queue && this.st >= 8) this.combo();
+      else this.set('recovery', this.stat(a)[2] + (a.run ? 0.3 : 0));
     } else if (s === 'recovery') {
-      if (this.wantBlock && this.bounced && this.t > this.dur * 0.4) this.set('block');
+      /* attacking during the recovery of a swing that was not blocked also combos, at once */
+      if (this.queue && !this.bounced && this.st >= 8) this.combo();
+      else if (this.wantBlock && this.bounced && this.t > this.dur * 0.4) this.set('block');
       else if (this.t >= this.dur) this.set('idle');
     } else if (s === 'block') {
       if (this.st <= 0) this.guardBreak();

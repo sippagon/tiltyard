@@ -135,6 +135,8 @@ export class Brain {
                     at: state.now + left * 0.7,
                   }
                 : null;
+      /* a counter must start from a held block: guard up until the moment to strike */
+      if (this.plan?.do === 'counter') this.guard = max(this.guard, this.plan.at - state.now + 0.1);
       /* they saw you counter their accel rhythm: drag the next ones */
       if (f.state === 'windup' && f.atk && o.k === f.atk.k && o.at > f.atk.at) this.ctr = (this.ctr || 0) + 1;
     }
@@ -147,7 +149,10 @@ export class Brain {
         P.done = true;
         if (P.do === 'block') this.guard = 0.55 + (rnd() < L.turtle ? 0.6 + rnd() * 0.8 : 0);
         else if (P.do === 'jab') f.jab();
-        else if (P.do === 'counter' && f.state === 'idle') {
+        else if (P.do === 'counter' && (f.state === 'idle' || f.state === 'block')) {
+          /* counters start from a held block: drop the guard and attack */
+          this.guard = 0;
+          f.wantBlock = false;
           f.attack(o.k || 'slash', o.sd || 1);
           this.act = null;
         } else if (P.do === 'dodge') {

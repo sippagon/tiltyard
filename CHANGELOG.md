@@ -4,6 +4,19 @@
 
 ### Changed
 
+- Combat, closer to Chivalry 2:
+  - **Initiative.** A clean hit stuns the victim long enough that the attacker's immediate combo
+    always strikes before the victim's fastest attack, for every pair of weapons; the victim can
+    still block it, or counter from a block. Before, fast weapons could swing straight back in
+    8-10 of 25 weapon pairings.
+  - **Combos** wind up exactly as fast as an opening attack (they were 0.08 s slower), and an
+    attack pressed during the recovery of an unblocked swing starts the combo at once instead of
+    waiting the recovery out.
+  - **Counters** must start from a held block, as in Chivalry 2. Before, any attack of the same
+    type started at the right moment counted, so attacking back often became an accidental
+    counter. The AI raises its guard before countering. In AI battles counters fell from 14-23
+    to 2-3 per 90 s, with slightly more clean hits and combos.
+
 - Fixed: slashes swung from the left (every combo slash and riposte) drew the sword mirrored, so
   it pointed the wrong way and jumped up to 2 m between frames. The blade now matches where it
   actually hits in every view.

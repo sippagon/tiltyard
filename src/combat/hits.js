@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { flow } from './poses.js';
 import { T } from '../core/settings.js';
 import { emit } from '../core/state.js';
-import { abs, clamp, cos, hypot, min, sin, wrap } from '../core/util.js';
+import { abs, clamp, cos, hypot, max, min, sin, wrap } from '../core/util.js';
 
 export const bearing = (f, d) => Math.atan2(-(d.x - f.x), -(d.z - f.z));
 /* parry box: a zone in front of a defender's shoulders. A blade that passes through it while they guard is blocked;
@@ -25,6 +25,7 @@ export const parry = (a, d) => {
     !A.sp &&
     d.state === 'windup' &&
     D.mode !== 'combo' &&
+    D.fromBlock &&
     D.k === A.k &&
     state.now - D.at < 0.4 &&
     D.at > A.at
@@ -46,6 +47,18 @@ const covers = (d, p) => {
     l = dx * cy - dz * sy;
   return Math.atan2(abs(l), f) < d.W.box;
 };
+/* Initiative, as in Chivalry 2: whoever lands a clean hit keeps the initiative. The victim is stunned
+   long enough that the attacker's immediate combo, even their slowest attack, starts its swing before
+   the victim's fastest attack could, whatever the two weapons. The victim can still block it: the
+   stun ends at least a quarter of a second before that combo swings. Never shorter than the plain
+   flinch, and at most 1.1 s. */
+const windups = (w) => [w.slash[0], w.over[0], w.stab[0]];
+function stun(a, d, A) {
+  const base = (A.sp ? 0.8 : 0.44) + a.W.stag,
+    left = a.state === 'release' ? max(0, a.dur - a.t) : 0,
+    need = left + max(...windups(a.W)) - min(...windups(d.W)) + 0.08;
+  return clamp(max(base, need), base, 1.1);
+}
 export function strike(a, d, zone, p, haft) {
   const A = a.atk,
     facing = (zone === 'box' || covers(d, p)) && abs(wrap(bearing(d, a) - d.yaw)) < 2.1,
@@ -69,6 +82,7 @@ export function strike(a, d, zone, p, haft) {
     facing &&
     d.state === 'windup' &&
     D.mode !== 'combo' &&
+    D.fromBlock &&
     D.k === A.k &&
     state.now - D.at < 0.4 &&
     D.at > A.at;
@@ -160,7 +174,7 @@ export function strike(a, d, zone, p, haft) {
   });
   if (d.hp <= 0) d.die(a);
   else {
-    d.set('flinch', (A.sp ? 0.8 : 0.44) + a.W.stag);
+    d.set('flinch', stun(a, d, A));
     d.queue = null;
     d.atk = null;
     d.rip = 0;

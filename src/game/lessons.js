@@ -21,7 +21,7 @@ export const LESSONS = [
     'Your partner blocks. Step to their side and drag your slash into it',
     (e) => e.type === 'hit' && e.around,
   ],
-  ['Combo', 'Click again during a swing', (e) => e.type === 'combo'],
+  ['Combo', 'Click again during or just after a swing', (e) => e.type === 'combo'],
   ['Feint', 'Click to slash, then press E or X before the grunt', (e) => e.type === 'morph'],
   ['Cancel', 'Start a swing, then press V before the grunt', (e) => e.type === 'feint'],
   ['Special', 'Press Q and land it', (e) => e.type === 'hit' && e.sp],
@@ -30,6 +30,10 @@ export const LESSONS = [
   ['Jab', 'Press R up close', (e) => e.type === 'kicked' && e.jab],
   ['Block a swing', 'Your partner attacks now. Hold right click and face them', (e) => e.type === 'parry'],
   ['Riposte', 'Block, then attack at once', (e) => e.type === 'hit' && e.mode === 'riposte'],
-  ['Counter', 'Start the same attack type just before theirs lands', (e) => e.type === 'counter'],
+  [
+    'Counter',
+    'Hold block, then start the same attack type just before theirs lands',
+    (e) => e.type === 'counter',
+  ],
 ];
 export const practiceAttacks = () => state.lesson >= LESSONS.findIndex((l) => l[0] === 'Block a swing');
