@@ -1,0 +1,168 @@
+import { state } from '../core/state.js';
+import { flow } from './poses.js';
+import { T } from '../core/settings.js';
+import { emit } from '../core/state.js';
+import { abs, clamp, cos, hypot, min, sin, wrap } from '../core/util.js';
+
+export const bearing = (f, d) => Math.atan2(-(d.x - f.x), -(d.z - f.z));
+/* parry box: a zone in front of a defender's shoulders. A blade that passes through it while they guard is blocked;
+ one that swings round it and lands on the side or back gets through */
+export const inBox = (d, x, y, z) => {
+  const c = 1 - 0.36 * d.crouch,
+    sy = sin(d.yaw),
+    cy = cos(d.yaw),
+    dx = x - d.x,
+    dz = z - d.z,
+    f = -(dx * sy + dz * cy),
+    l = abs(dx * cy - dz * sy);
+  return f > 0.02 && f < 0.75 && l < d.W.bw && y > 0.5 * c && y < 2.15 * c;
+};
+export const parry = (a, d) => {
+  const A = a.atk,
+    D = d.atk;
+  if (a.team === d.team) return null;
+  if (
+    !A.sp &&
+    d.state === 'windup' &&
+    D.mode !== 'combo' &&
+    D.k === A.k &&
+    state.now - D.at < 0.4 &&
+    D.at > A.at
+  )
+    return 'counter';
+  if (
+    (d.state === 'block' && d.t > 0.05) ||
+    ((d.state === 'windup' || d.state === 'release') && D.gt > state.now)
+  )
+    return 'guard';
+  return null;
+};
+const covers = (d, p) => {
+  const sy = sin(d.yaw),
+    cy = cos(d.yaw),
+    dx = p[0] - d.x,
+    dz = p[2] - d.z,
+    f = -(dx * sy + dz * cy),
+    l = dx * cy - dz * sy;
+  return Math.atan2(abs(l), f) < d.W.box;
+};
+export function strike(a, d, zone, p, haft) {
+  const A = a.atk,
+    facing = (zone === 'box' || covers(d, p)) && abs(wrap(bearing(d, a) - d.yaw)) < 2.1,
+    D = d.atk,
+    ally = a.team === d.team,
+    mv = A.mv || 0,
+    man = A.k === 'stab' ? '' : mv > 0.1 ? 'accel' : mv < -0.1 ? 'drag' : '';
+  const why =
+    d.state === 'block'
+      ? facing
+        ? 'Too late'
+        : abs(wrap(bearing(d, a) - d.yaw)) < d.W.arc
+          ? 'They hit around your block. Turn it to their blade'
+          : 'Face the attacker'
+      : d.wantBlock && !d.W.bow
+        ? 'Too late'
+        : '';
+  const counter =
+    !ally &&
+    !A.sp &&
+    facing &&
+    d.state === 'windup' &&
+    D.mode !== 'combo' &&
+    D.k === A.k &&
+    state.now - D.at < 0.4 &&
+    D.at > A.at;
+  const guard =
+    facing &&
+    ((d.state === 'block' && d.t > 0.05) ||
+      ((d.state === 'windup' || d.state === 'release') && D.gt > state.now));
+  const bounce = () => {
+    a.uEnd = a.state === 'release' ? flow(clamp(a.t / a.dur, 0, 1)) : 1;
+    a.set('recovery', a.W.bnc);
+    a.bounced = true;
+    a.queue = null;
+    a.vx *= 0.2;
+    a.vz *= 0.2;
+  };
+  if (counter) {
+    bounce();
+    d.st = min(100, d.st + 25);
+    D.mode = 'riposte';
+    D.counter = true;
+    D.heavy = false;
+    D.go = false;
+    D.gt = state.now + 0.5;
+    d.set('windup', 0.32);
+    d.hd = 0.22;
+    emit('counter', {
+      f: d,
+      d: a,
+      p,
+    });
+    return;
+  }
+  if (guard) {
+    bounce();
+    d.spend(((a.stat(A)[3] + (A.heavy ? a.W.hv : 0)) / 3) * (A.heavy ? 1.35 : 1) * a.W.drain * d.W.guard);
+    const l = hypot(d.x - a.x, d.z - a.z) || 1;
+    d.vx += ((d.x - a.x) / l) * 1.5;
+    d.vz += ((d.z - a.z) / l) * 1.5;
+    if (d.st <= 0) {
+      d.guardBreak();
+      emit('parry', {
+        f: d,
+        d: a,
+        p,
+      });
+      return;
+    }
+    if (d.state === 'block') d.rip = A.sp ? 0 : 0.6;
+    emit('parry', {
+      f: d,
+      d: a,
+      p,
+      sp: A.sp,
+    });
+    return;
+  }
+  let n =
+    (a.stat(A)[3] + (A.heavy ? a.W.hv : 0)) *
+    (A.run ? 1.25 : 1) *
+    (zone === 'head' ? (A.sp ? 1.15 : A.k === 'over' ? 1.35 : 1.5) : zone === 'legs' ? 0.8 : 1) *
+    T.dmg *
+    (haft ? 0.45 : 1) *
+    (ally ? 0.5 : 1);
+  d.calm = 0;
+  d.struck(a, zone, (A.sp ? 1.6 : A.heavy || A.run ? 1.35 : 1) * (haft ? 0.5 : 1), A.k, A.s);
+  if (d.state === 'recovery' || d.state === 'release') n *= 1.05;
+  d.hp -= n;
+  const l = hypot(d.x - a.x, d.z - a.z) || 1;
+  d.vx += ((d.x - a.x) / l) * 2.6;
+  d.vz += ((d.z - a.z) / l) * 2.6;
+  emit('hit', {
+    f: a,
+    d,
+    p,
+    zone,
+    n: Math.round(n),
+    k: A.k,
+    man,
+    around: d.state === 'block',
+    mode: A.mode,
+    counter: A.counter,
+    heavy: A.heavy || A.sp,
+    sp: A.sp,
+    opened: d.gb,
+    cut: d.state === 'windup' || d.state === 'release',
+    haft,
+    why,
+    dir: [d.hitA.x, d.hitA.z],
+  });
+  if (d.hp <= 0) d.die(a);
+  else {
+    d.set('flinch', (A.sp ? 0.8 : 0.44) + a.W.stag);
+    d.queue = null;
+    d.atk = null;
+    d.rip = 0;
+  }
+}

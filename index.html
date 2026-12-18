@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tiltyard sword duel</title>
+<meta name="version" content="0.0.1-alpha">
+<meta name="claude:search" content="A first-person medieval sword duel played in the browser with mouse and keyboard. The player fights one-on-one or in a five against five team battle against AI knights, with longsword, war axe or sword and shield, plus a short sword or hatchet as a sidearm and a bandage, using slashes, overheads, stabs, special attacks, feints, cancels, ripostes, counters, guard-breaking kicks, jabs and ducking, and can tune swing timing with sliders. Low-poly tournament ground with tents and a crowd. Melee combat prototype, knight fighting game, directional sword fighting.">
+</head>
+<body>
+<canvas id="view" aria-label="First-person view of the duelling ground"></canvas>
+<main id="menu">
+ <section data-s="main">
+  <h1 class="logo">Tiltyard</h1>
+  <p class="tag" id="sub">First-person medieval combat. Blades hit what they touch, when they touch it.</p>
+  <p id="touch" hidden>You need a mouse and keyboard to fight. Open this page on a computer.</p>
+  <nav class="stack">
+   <button class="primary" data-go="play">Play</button>
+   <button data-go="loadout">Loadout<small id="kitname"></small></button>
+   <button data-go="settings">Settings<small>View, field of view, mouse, sound, combat tuning</small></button>
+   <button data-go="controls">Controls<small>Change any key or mouse button</small></button>
+   <button data-go="guide">How to fight<small>Every move, and how to beat it</small></button>
+  </nav>
+  <p class="rec" id="record"></p>
+  <p class="ver">Version 0.0.1 Alpha</p>
+ </section>
+ <section data-s="play" hidden>
+  <button class="back" data-go="back">Back</button>
+  <h1>Choose a mode</h1>
+  <fieldset class="pick modes" id="modes" aria-label="Mode"></fieldset>
+  <div id="duelopts"><h2>Opponent</h2><fieldset class="pick" id="foes" aria-label="Opponent"></fieldset>
+   <div class="row"><label for="foew">They carry</label><select id="foew"></select></div></div>
+  <div id="battleopts"><div class="row"><label for="ff">Friendly fire, half damage</label><input type="checkbox" id="ff"></div></div>
+  <p class="note" id="kitnote"></p>
+  <div class="go"><button id="fight">Start</button></div>
+ </section>
+ <section data-s="loadout" hidden>
+  <button class="back" data-go="back">Back</button>
+  <h1>Loadout</h1>
+  <p class="note" id="loadnote">Your main weapon is in slot 1 and your sidearm in slot 2. You also carry one bandage each life.</p>
+  <h2>Main weapon</h2><fieldset id="arms" class="pick" aria-label="Main weapon"></fieldset>
+  <h2>Sidearm</h2><fieldset id="second" class="pick" aria-label="Sidearm"></fieldset>
+  <h2>Bandage</h2><p class="note">Takes 1.8 seconds with your weapon lowered, then heals 60 health over 6 seconds. Being hit stops both. Blocking cancels it and you keep the bandage.</p>
+  <h2>Weapon numbers</h2>
+  <table id="nums"><thead><tr><th></th><th>Windup</th><th>Swing</th><th>Recovery</th><th>Damage</th><th>Reach</th></tr></thead><tbody></tbody></table>
+  <p class="src">Slash timing in milliseconds. Damage is slash, overhead, stab, special. Timings and damage are Chivalry 2 values from the <a rel="noopener noreferrer" href="https://chivalry.wiki.gg/wiki/Category:Weapons_(Chivalry_II)">Chivalry II wiki</a>, reach from the <a rel="noopener noreferrer" href="https://chivalry2.rule2k.com/">Arms Compendium</a>. Every windup also includes the fixed 350 ms in which the weapon is lifted.</p>
+ </section>
+ <section data-s="settings" hidden>
+  <button class="back" data-go="back">Back</button>
+  <h1>Settings</h1>
+  <h2>View</h2><fieldset class="pick" id="views" aria-label="View"><label><input type="radio" name="view" value="fp" id="view-fp"><span><b>First person</b><span>See through your helmet</span></span></label><label><input type="radio" name="view" value="tp" id="view-tp"><span><b>Third person</b><span>Camera over your shoulder</span></span></label></fieldset>
+  <p class="note" id="viewkey"></p>
+  <div class="tune" id="vtune"></div>
+  <button id="soundb" class="small">Sound: on</button>
+  <h2>Tune the combat</h2>
+  <div class="tune" id="tune"></div>
+  <button id="reset" class="small">Reset tuning</button>
+ </section>
+ <section data-s="controls" hidden>
+  <button class="back" data-go="back">Back</button>
+  <h1>Controls</h1>
+  <p class="note">Click a control, then press the key or mouse button you want. Esc cancels.</p>
+  <div class="binds" id="binds"></div>
+  <button id="keyreset" class="small">Reset controls</button><button id="mdirb" class="small">Swing side from mouse movement: off</button>
+  <h2>Always the same</h2>
+  <dl><dt>W A S D</dt><dd>Move</dd><dt>Shift</dt><dd>Sprint</dd><dt>Space</dt><dd>Dodge</dd><dt>Right click</dt><dd>Block</dd><dt>Esc</dt><dd>Pause</dd></dl>
+  <p class="note warn">Ctrl+W closes the browser tab, and the page can't stop that. If you crouch with Ctrl while walking forward, the browser may ask you to confirm leaving. Choose to stay, or bind crouch to C only.</p>
+ </section>
+ <section data-s="guide" hidden>
+  <button class="back" data-go="back">Back</button>
+  <h1>How to fight</h1>
+  <h2>Attacks</h2>
+  <dl>
+   <dt>Left click</dt><dd>Slash, from your right</dd>
+   <dt>Wheel down or X</dt><dd>Overhead, slanting from your right</dd>
+   <dt>Wheel up or E</dt><dd>Stab, your longest reach</dd>
+   <dt>Hold Alt or Z</dt><dd>Any attack comes from the other side. You can also feint into the same attack from the other side</dd>
+   <dt>Mouse 4, Mouse 5, middle click</dt><dd>Alt slash, alt overhead, alt stab, without holding Alt</dd>
+   <dt>From a block, or a combo</dt><dd>Attacks come from your left, as in Chivalry 2. Hold Alt for the right</dd>
+   <dt>Sprint, then attack</dt><dd>Sprint attack: lunges forward and hits a quarter harder, but you can't feint it and it recovers slowly</dd>
+   <dt>Hold the attack</dt><dd>Heavy version: slower, hurts more, drains blockers</dd>
+   <dt>Q</dt><dd>Special: a huge, slow attack. It can be blocked, but not countered, and you can't cancel it.</dd>
+   <dt>F</dt><dd>Kick: breaks a held block and stuns them long enough for one free attack. It doesn't stop a swing</dd>
+   <dt>R</dt><dd>Jab: quick, and stops an enemy mid-windup. A block beats it</dd>
+  </dl>
+  <h2>Defence and tricks</h2>
+  <dl>
+   <dt>Right click</dt><dd>Block. Face the enemy or it fails</dd>
+   <dt>Attack after a block</dt><dd>Riposte: a very fast swing. Your blade glows gold while it still blocks for you</dd>
+   <dt>Match their attack</dt><dd>Counter: start the same type just before it lands. Gives back some stamina</dd>
+   <dt>Another attack</dt><dd>Feint: press it before the grunt, also from a held attack or a counter. One per attack. F and R work too</dd>
+   <dt>V</dt><dd>Cancel: pull the swing back before the grunt</dd>
+   <dt>Right click</dt><dd>Mid-windup, drops the swing into a block</dd>
+   <dt>Attack mid-swing</dt><dd>Combo into the next swing</dd>
+   <dt>Ring at the centre</dt><dd>Fills during the windup. White means you can still feint, yellow means you are committed, red means it can hit</dd>
+   <dt>Accel</dt><dd>Turn, or step, the way your swing moves once it is released: it lands sooner. Look down for overheads</dd>
+   <dt>Drag</dt><dd>Turn or step against it: it lands later, after their counter. Look up for overheads</dd>
+   <dt>Around the block</dt><dd>A block only covers the front of the shoulders. Step to their side and drag into it. To defend, turn your block toward their blade</dd>
+   <dt>Being hit</dt><dd>Stops your attack, even mid-swing. After a miss you can't block or dodge until you recover</dd>
+   <dt>Ctrl or C</dt><dd>Crouch and duck under slashes</dd>
+   <dt>1, 2, 3</dt><dd>Main weapon, sidearm, bandage</dd>
+   <dt>P</dt><dd>Switch between first and third person</dd>
+  </dl>
+ </section>
+ <section data-s="pause" hidden>
+  <h1>Paused</h1>
+  <p class="tag" id="psub"></p>
+  <nav class="stack">
+   <button class="primary" id="resume">Resume</button>
+   <button id="restart">Restart match</button>
+   <button data-go="loadout">Loadout<small>Changes apply when you next spawn</small></button>
+   <button data-go="settings">Settings</button>
+   <button data-go="controls">Controls</button>
+   <button data-go="guide">How to fight</button>
+   <button id="quit">Quit to main menu</button>
+  </nav>
+ </section>
+ <section data-s="over" hidden>
+  <h1 id="overt">Victory</h1>
+  <p class="tag" id="overs"></p>
+  <table id="board"></table>
+  <nav class="stack">
+   <button class="primary" id="rematch">Rematch</button>
+   <button id="tomain">Main menu</button>
+  </nav>
+ </section>
+</main>
+<div id="hud" hidden>
+ <div id="hurt"></div><div id="dot"></div>
+ <div id="phase"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="38"/><circle class="fg" cx="60" cy="60" r="38" pathLength="100"/></svg><span></span></div>
+ <div id="them"></div><div id="kills"></div><div id="dir"></div><svg id="mark" viewBox="0 0 34 34" stroke-width="3.5" stroke-linecap="round"><path d="M4 4l8 8M30 4l-8 8M4 30l8-8M30 30l-8-8"/></svg><div id="ico"><svg viewBox="0 0 46 52"><path id="ishield" d="M3 5Q23 9 23 2Q23 9 43 5V25Q43 42 23 50Q3 42 3 25Z" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path id="isign" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></div><div id="feed"></div><div id="banner" class="big"></div>
+ <div id="lesson" hidden></div>
+ <div id="me"><div class="bar hp"><i></i></div><div class="bar st"><i></i></div></div>
+ <div id="score"></div>
+ <div id="slots"></div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

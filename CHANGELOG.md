@@ -1,0 +1,29 @@
+# Changelog
+
+## Unreleased
+
+### Changed
+
+- Split the single-file `Tiltyard-0.0.1-alpha.html` into a Vite project: `index.html`, three CSS
+  files and 22 ES modules under `src/`. Seeded runs of the duel, battle, outnumbered and champion
+  modes give results identical to the original.
+- three.js 0.160.0 is now an npm dependency instead of a CDN script.
+- Fonts are self-hosted through `@fontsource` (Latin subset, weights in use only) instead of loading
+  from Google Fonts.
+
+### Security
+
+- Production builds carry a strict Content-Security-Policy and `no-referrer`.
+- Saved key bindings are validated before they are rendered, which closes an HTML injection path
+  through localStorage.
+- Saved settings are range-checked, and the saved mode is checked with `Object.hasOwn`.
+
+### Build
+
+- three.js is built as its own chunk for caching; `.br` and `.gz` copies of every text asset are
+  written to `dist/`; source maps are no longer shipped.
+- Added ESLint, Prettier, `.editorconfig` and `.gitattributes` (LF line endings).
+
+## 0.0.1 Alpha
+
+- First playable single-file build.

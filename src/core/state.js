@@ -1,0 +1,42 @@
+/* Shared mutable game state. Everything that more than one module reads and writes lives here. */
+export const state = {
+  ARENA: 10.6, // core/state
+  arrows: [], // core/state
+  score: [0, 0], // core/state
+  rounds: [0, 0], // core/state
+  matchOver: 0, // core/state
+  now: 0, // core/state
+  freeze: 0, // core/state
+  fighters: [], // core/state
+  events: [], // core/state
+  lesson: 0, // game/lessons
+  mode: 'menu', // game/match
+  me: undefined, // game/match
+  brains: [], // game/match
+  pend: [0, 0], // game/match
+  att: 1, // audio/sound
+  pan: 0, // audio/sound
+  R: undefined, // render/scene
+  scene: undefined, // render/scene
+  cam: undefined, // render/scene
+  models: [], // render/scene
+  sparks: [], // render/scene
+  shake: 0, // render/scene
+  crowd: undefined, // render/scene
+  cheer: 0, // render/scene
+  hurt: 0, // ui/feedback
+  dirT: 0, // ui/feedback
+  dirA: 0, // ui/feedback
+  acc: 0, // game/loop
+  pvWant: null, // render/renderer
+  BIND: undefined, // input/bindings
+  held: null, // input/input
+  capturing: null, // ui/controls
+  screen: 'main', // ui/menu
+};
+
+export const emit = (type, o = {}) =>
+  state.events.push({
+    type,
+    ...o,
+  });

@@ -1,1 +1,130 @@
-# tiltyard
+# Tiltyard
+
+A first-person medieval sword duel that runs in the browser. You fight one-on-one, outnumbered, or
+in a 5 v 5 team battle against AI knights, using slashes, overheads, stabs, feints, ripostes,
+counters, kicks and jabs. It is built with [three.js](https://threejs.org/). Fonts are self-hosted
+and all sound is synthesised in code, so the game makes no third-party requests.
+
+Version 0.0.1 Alpha.
+
+## Getting started
+
+Requires Node.js 18 or newer.
+
+```sh
+npm install
+npm run dev       # dev server with hot reload at http://localhost:5173
+npm run build     # production build into dist/
+npm run preview   # serve the production build locally
+npm run lint      # ESLint
+npm run format    # Prettier
+```
+
+The game uses ES modules, so it must be served over HTTP (`npm run dev` or any static host serving
+`dist/`). Opening `index.html` straight from disk will not work.
+
+## Deploying
+
+`npm run build` writes a static site to `dist/`. Upload it to any static host. The build:
+
+- adds a strict Content-Security-Policy (`<meta>` in `index.html`): scripts, styles and fonts only from
+  the game's own origin, no plugins, no forms
+- writes `.br` and `.gz` copies of every text file, for hosts that serve precompressed files
+- puts three.js in its own chunk so it stays cached when the game code changes
+- ships no source maps (use `npx vite build --sourcemap` to debug a build)
+
+## Project layout
+
+```
+index.html              page markup: menu screens and HUD
+src/
+  main.js               entry point: imports styles and fonts, runs one-time setup, starts the 3D view
+  styles/               base.css, menu.css, hud.css (imported from main.js in cascade order)
+  core/
+    util.js             DOM lookup ($), math helpers (clamp, lerp, wrap, ease)
+    settings.js         player settings (T) and slider definitions, saved to localStorage
+    state.js            shared mutable game state and the event queue (emit)
+  combat/
+    weapons.js          weapon stats and timing constants
+    foes.js             opponent difficulty profiles and modes
+    poses.js            weapon poses and swing curves, hit zones
+    fighter.js          Fighter: state machine, movement, attacks, blade tracing
+    hits.js             parry box, blocking, counters and damage (strike)
+  ai/brain.js           enemy AI, which plays by the same rules as the player
+  game/
+    match.js            rounds, spawning, the per-tick simulation step
+    loop.js             fixed-step loop (advance) and requestAnimationFrame (frame)
+    flow.js             play, pause and match-over transitions
+    lessons.js          training mode lessons
+  audio/sound.js        Web Audio synthesis (clangs, thuds, grunts)
+  render/
+    scene.js            renderer, lighting, arena, crowd, particles
+    model.js            fighter models, weapons, limb solving, sword trails
+    renderer.js         per-frame camera and drawing, loadout preview
+  ui/
+    menu.js             menu screens, loadout and settings
+    controls.js         key rebinding screen
+    hud.js              in-match HUD
+    feedback.js         turns game events into sound, particles and on-screen messages
+  input/
+    bindings.js         default key bindings, saved bindings, key names
+    input.js            keyboard, mouse and pointer-lock handling
+```
+
+## Security
+
+- **No third-party code or requests.** three.js comes from npm and is bundled; fonts come from
+  `@fontsource` (Latin subset, only the weights in use). There is no analytics and no network
+  access at runtime.
+- **Content-Security-Policy.** Production builds get a strict CSP `<meta>` tag (see
+  `vite.config.js`). The dev server leaves it out because hot reload needs inline styles and a
+  websocket. If a host lets you set response headers, send the same policy as a header, plus
+  `frame-ancestors 'none'`, which a `<meta>` tag cannot set.
+- **Saved data is untrusted.** Settings (`tiltyard`) and key bindings (`tiltyard-keys`) are read
+  from localStorage and validated before use. Numbers are clamped to the slider ranges, the mode is
+  checked with `Object.hasOwn`, and bindings must be short alphanumeric codes, because they are
+  later written into the page as HTML. Keep these checks when adding new saved values.
+- **`innerHTML` only with game constants.** Never pass player-controlled or stored text to it;
+  use `textContent` instead.
+
+## Performance
+
+Measured in a 5 v 5 battle, at 1024×768:
+
+| Per frame                        | Time    |
+| -------------------------------- | ------- |
+| Combat simulation (120 Hz steps) | ~0.4 ms |
+| HUD                              | ~0.1 ms |
+| Our own drawing code             | ~0.2 ms |
+| three.js render (incl. shadows)  | ~6–8 ms |
+
+Most of the render time is draw calls: each knight is 28 meshes, about 300 draw calls in a battle.
+Merging each knight's meshes would be the next big gain if more fighters are added.
+
+## Checking a change keeps the game identical
+
+The simulation is deterministic given `Math.random`, which is how the refactor was verified
+against the original single-file build. To compare two versions:
+
+1. Make a copy of `index.html` (for example `__det.html`). At the top of its `<head>`, add a
+   `<script>` that replaces `Math.random` with a seeded generator (such as mulberry32 with seed 42),
+   sets `window.__hold = 1` and calls `localStorage.clear()`.
+2. Open it from `npm run dev`. In the console, for each of `knight`, `battle`, `pair` and
+   `champion`: set `tiltyard.T.foe`, call `tiltyard.newMatch()` and `tiltyard.setMode('play')`,
+   then call `tiltyard.advance(1/60)` a few thousand times. While it runs, hash every fighter's
+   `x`, `z`, `hp` and `st` (from `tiltyard.all`), and record `tiltyard.now`, `rounds` and `score`.
+3. Do the same on the old version. The hashes must match exactly. Delete the copy afterwards.
+
+### Notes for contributors
+
+- Game state that several modules both read and write (`now`, `fighters`, `me`, `mode`, `score`
+  and so on) lives on the `state` object in `src/core/state.js`. Read and assign it as
+  `state.now`, not through an imported `let`: ES module imports are read-only.
+- Most feedback goes through events: game logic calls `emit(type, data)` and `ui/feedback.js`
+  turns them into sound, particles and messages once per tick. (A few places, such as round
+  banners in `game/match.js`, still touch the DOM directly.)
+- `window.tiltyard` exposes the simulation for debugging and automated tests. Set
+  `window.__hold = true` before the page loads to keep the frame loop stopped and drive it
+  yourself with `tiltyard.advance(dt)`.
+- The code was split mechanically from the original minified file, keeping its short variable
+  names. Renaming them for readability is ongoing work.

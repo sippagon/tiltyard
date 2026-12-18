@@ -1,0 +1,53 @@
+/* Base: colours, fonts and resets */
+:root {
+  color-scheme: dark;
+  --red: #a3182a;
+  --deep: #7c0f1f;
+  --gold: #ffcb45;
+  --ink: #fff;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: #c9b48f;
+  color: var(--ink);
+  font:
+    500 17px/1.45 'Alegreya Sans',
+    system-ui,
+    sans-serif;
+  overflow: hidden;
+}
+h1,
+.big {
+  font-family: 'Grenze Gotisch', 'Alegreya Sans', serif;
+  font-weight: 700;
+  line-height: 1.05;
+  margin: 0;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+[hidden] {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

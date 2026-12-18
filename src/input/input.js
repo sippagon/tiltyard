@@ -1,0 +1,172 @@
+import { state } from '../core/state.js';
+import { T, save } from '../core/settings.js';
+import { $, abs, clamp } from '../core/util.js';
+import { pause } from '../game/flow.js';
+import { FIXED, actOf } from './bindings.js';
+import { syncView } from '../ui/menu.js';
+
+export const keys = {},
+  mb = {};
+let free = false,
+  mvx = [];
+const left = () => state.BIND.alt.some((c) => keys[c] || mb[c]);
+/* direction by mouse movement: moving left swings from the right, moving right swings from the left */
+const mouseSide = () => {
+  const n = performance.now();
+  mvx = mvx.filter((m) => n - m[0] < 140);
+  const x = mvx.reduce((a, m) => a + m[1], 0);
+  return abs(x) < 12 ? 0 : x < 0 ? 1 : -1;
+};
+export function hitKey(k, tok, alt) {
+  if (state.me.dead) return;
+  const st = state.me.state;
+  let b =
+    st === 'windup'
+      ? state.me.atk.b || 1
+      : st === 'block' || state.me.rip > 0 || st === 'release' || st === 'recovery'
+        ? -1
+        : 1;
+  if (T.mdir && st !== 'windup') {
+    const m = mouseSide();
+    if (m) b = m;
+  }
+  state.me.nb = b;
+  state.me.attack(k, b * (alt || left() ? -1 : 1));
+  if (tok && tok[0] !== 'W') {
+    state.held = tok;
+    state.me.hold = true;
+  }
+}
+function unhold(tok) {
+  if (state.held === tok) {
+    state.held = null;
+    state.me.hold = false;
+  }
+}
+export function press(c, down) {
+  const a = actOf(c);
+  if (!a) return false;
+  if (a === 'crouch') {
+    moves();
+    return true;
+  }
+  if (!down) {
+    unhold(c);
+    return true;
+  }
+  if (a === 'slot1' || a === 'slot2') state.me.swap(state.me.slots[a === 'slot1' ? 0 : 1]);
+  else if (a === 'bandage') state.me.bandage();
+  else if (a === 'view') {
+    T.view = T.view === 'tp' ? 'fp' : 'tp';
+    save();
+    syncView();
+  } else if (a === 'slash' || a === 'over' || a === 'stab') hitKey(a, c);
+  else if (a === 'altSlash') hitKey('slash', c, 1);
+  else if (a === 'altOver') hitKey('over', c, 1);
+  else if (a === 'altStab') hitKey('stab', c, 1);
+  else if (a === 'special') state.me.special();
+  else if (a === 'jab') state.me.jab();
+  else if (a === 'kick') state.me.kick();
+  else if (a === 'cancel') state.me.feint();
+  return true;
+}
+export function moves() {
+  state.me.mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  state.me.mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+  state.me.sprint = !!(keys.ShiftLeft || keys.ShiftRight);
+  state.me.duck = state.BIND.crouch.some((c) => keys[c] || mb[c]);
+}
+export const view = $('view'),
+  playing = () => state.mode === 'play';
+let wheelT = 0;
+export function grab() {
+  try {
+    const p = view.requestPointerLock();
+    p?.catch?.(() => {});
+  } catch (e) {}
+}
+let locked = false;
+
+/* Wires up event listeners and builds this part of the page. Called once from main.js. */
+export function initInput() {
+  addEventListener('keydown', (e) => {
+    if (!playing()) return;
+    if (e.code !== 'Escape' && !e.metaKey) e.preventDefault();
+    if (e.repeat) return;
+    keys[e.code] = true;
+    moves();
+    if (!FIXED.includes(e.code)) press(e.code, true);
+    if (e.code === 'Space') state.me.dodge();
+    if (e.code === 'Escape') pause();
+  });
+  /* Ctrl+W can't be blocked: during a match, ask the browser to confirm before leaving */
+  addEventListener('beforeunload', (e) => {
+    if (state.mode === 'play' || state.mode === 'pause') {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+  addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+    if (!playing()) return;
+    e.preventDefault();
+    moves();
+    press(e.code, false);
+  });
+  view.addEventListener('mousedown', (e) => {
+    if (!playing()) return;
+    e.preventDefault();
+    if (!document.pointerLockElement) grab();
+    if (e.button === 2) {
+      state.me.wantBlock = true;
+      return;
+    }
+    const c = 'M' + e.button;
+    mb[c] = true;
+    press(c, true);
+  });
+  addEventListener('mouseup', (e) => {
+    if (e.button > 2 && (playing() || state.capturing)) e.preventDefault();
+    if (!state.me) return;
+    const c = 'M' + e.button;
+    mb[c] = false;
+    if (e.button === 2) state.me.wantBlock = false;
+    else if (playing()) press(c, false);
+  });
+  addEventListener('auxclick', (e) => {
+    if (playing() || state.capturing) e.preventDefault();
+  });
+  addEventListener('contextmenu', (e) => {
+    if (playing() || state.capturing) e.preventDefault();
+  });
+  addEventListener('mousemove', (e) => {
+    if (!playing()) return;
+    const k = 0.0021 * T.sens;
+    state.pend[0] -= clamp(e.movementX, -300, 300) * k;
+    state.pend[1] -= clamp(e.movementY, -300, 300) * k;
+    if (e.movementX && abs(e.movementX) < 250) mvx.push([performance.now(), e.movementX]);
+    if (mvx.length > 60) mvx.shift();
+  });
+  addEventListener(
+    'wheel',
+    (e) => {
+      if (!playing()) return;
+      e.preventDefault();
+      const n = performance.now();
+      if (n - wheelT < 140 || abs(e.deltaY) < 2) return;
+      wheelT = n;
+      press(e.deltaY > 0 ? 'WD' : 'WU', true);
+    },
+    {
+      passive: false,
+    },
+  );
+  document.addEventListener('pointerlockchange', () => {
+    const l = !!document.pointerLockElement;
+    if (locked && !l && playing()) pause();
+    locked = l;
+  });
+  addEventListener('blur', () => {
+    if (playing()) pause();
+  });
+}
