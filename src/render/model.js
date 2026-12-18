@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { state } from '../core/state.js';
 import { FOES } from '../combat/foes.js';
 import { blend } from '../combat/poses.js';
@@ -8,6 +9,40 @@ import { V, mat, tex } from './scene.js';
 
 /* A body drawn from points: limbs stretch between joints solved from the sword and the feet */
 const BOX = () => new THREE.BoxGeometry(1, 1, 1);
+/* Draw calls are the biggest part of each frame, so the parts of a rigid group (torso, weapon,
+   shield) that share a material are merged into one mesh: the tabard and its skirt, the shoulder
+   guards and gorget, a weapon's metal fittings. Limbs move on their own and stay separate. */
+function mergeRigid(group) {
+  const byMat = new Map();
+  for (const o of group.children) {
+    if (!o.isMesh) continue;
+    if (!byMat.has(o.material)) byMat.set(o.material, []);
+    byMat.get(o.material).push(o);
+  }
+  for (const [m, list] of byMat) {
+    if (list.length < 2) continue;
+    const parts = list.map((o) => {
+      o.updateMatrix();
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      for (const k of Object.keys(g.attributes))
+        if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      g.clearGroups();
+      return g.applyMatrix4(o.matrix);
+    });
+    const merged = mergeGeometries(parts);
+    parts.forEach((g) => g.dispose());
+    if (!merged) continue;
+    const one = new THREE.Mesh(merged, m);
+    one.castShadow = list[0].castShadow;
+    one.receiveShadow = list[0].receiveShadow;
+    for (const o of list) {
+      group.remove(o);
+      o.geometry.dispose();
+    }
+    group.add(one);
+  }
+}
+
 export class Model {
   constructor(f, own) {
     this.f = f;
@@ -24,15 +59,12 @@ export class Model {
       }
       return m;
     };
-    /* the body is smooth-shaded; weapons (in gear) stay faceted so their edges read crisply */
-    const smooth = { flatShading: false };
     const steel = mat('#95a0ad', {
         metalness: 0.55,
         roughness: 0.42,
-        ...smooth,
       }),
-      dark = mat('#3a3230', smooth),
-      cloth = mat(c1, smooth),
+      dark = mat('#3a3230'),
+      cloth = mat(c1),
       add = (g, m, p = this.g) => {
         const o = new THREE.Mesh(g, m);
         o.castShadow = true;
@@ -51,7 +83,6 @@ export class Model {
               g.fillRect(x - 34, 36, 68, 18);
             }
           }),
-          ...smooth,
         }),
       ),
       bs = ghost(steel.clone()),
@@ -149,6 +180,8 @@ export class Model {
       return [limb(0.064, 0.088, m[0]), limb(0.048, 0.066, m[1]), add(BOX(), m[2])];
     });
     this.leg.forEach((l) => l[2].scale.set(0.088, 0.085, 0.24));
+    mergeRigid(this.torso);
+    mergeRigid(this.head);
     this.add = add;
     this.mt = {
       steel,
@@ -337,6 +370,8 @@ export class Model {
       const b = add(new THREE.SphereGeometry(0.06, 8, 5), steel, H);
       b.position.set(0, 0.1, -0.06);
     }
+    mergeRigid(S);
+    mergeRigid(H);
   }
   span(o, a, b) {
     const d = b.clone().sub(a),

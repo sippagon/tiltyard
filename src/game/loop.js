@@ -6,6 +6,9 @@ import { react } from '../ui/feedback.js';
 import { hud } from '../ui/hud.js';
 import { mouseReady } from '../input/input.js';
 import { STEP, snapshot, withInterpolation } from '../render/interp.js';
+import { watchFrame } from '../render/post.js';
+import { say } from '../ui/feedback.js';
+const LEVEL_NAME = { medium: 'Medium', low: 'Low' };
 
 /* ---------- Frame ---------- */
 let last = 0,
@@ -30,8 +33,11 @@ export function advance(dt) {
 }
 export function frame(ms) {
   requestAnimationFrame(frame);
-  const dt = min(0.05, (ms - last) / 1000 || 0);
+  const real = (ms - last) / 1000 || 0,
+    dt = min(0.05, real);
   last = ms;
+  const lowered = watchFrame(real, state.mode === 'play' && mouseReady());
+  if (lowered) say(`Graphics lowered to ${LEVEL_NAME[lowered]} for smoother play`, '#ffcb45');
   if (state.mode === 'play') {
     /* the fight holds still while the mouse is not captured, so you never fight without aim */
     if (mouseReady()) advance(dt);

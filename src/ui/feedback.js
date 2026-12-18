@@ -8,7 +8,7 @@ import { LESSONS } from '../game/lessons.js';
 import { burst } from '../render/scene.js';
 
 /* ---------- Events to feedback ---------- */
-const say = (t, c = '#fff') => {
+export const say = (t, c = '#fff') => {
   const d = document.createElement('div');
   d.textContent = t;
   d.style.color = c;

@@ -128,7 +128,7 @@ export function initMenu() {
   if (!MAIN.includes(T.weapon)) T.weapon = 'long';
   if (!SECOND.includes(T.second)) T.second = 'short';
   if (!['fp', 'tp'].includes(T.view)) T.view = 'fp';
-  if (!QUALITY.some(([k]) => k === T.gfx)) T.gfx = 'high';
+  if (!QUALITY.some(([k]) => k === T.gfx)) T.gfx = 'auto';
   radio('gfx', 'gfx', QUALITY, T.gfx);
   radio('modes', 'mode', MODES, modeOf());
   radio(

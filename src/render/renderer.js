@@ -17,8 +17,8 @@ function preview(dt, t) {
     const sc = new THREE.Scene();
     sc.background = new THREE.Color('#3a1016');
     sc.fog = new THREE.Fog('#3a1016', 6, 16);
-    sc.add(new THREE.HemisphereLight('#ffe9c9', '#5b3a35', 1.6));
-    const l = new THREE.DirectionalLight('#ffd9a8', 3);
+    sc.add(new THREE.HemisphereLight('#f1ece6', '#5b3a35', 1.3));
+    const l = new THREE.DirectionalLight('#fff1e0', 2.8);
     l.position.set(PX + 2.5, 5, 4);
     l.castShadow = true;
     l.shadow.mapSize.set(1024, 1024);

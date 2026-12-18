@@ -23,13 +23,13 @@ const toonRamp = () =>
     t.needsUpdate = true;
     return t;
   })());
-/* metalness and roughness are accepted (callers describe the surface) but toon shading ignores them */
+/* metalness and roughness are accepted (callers describe the surface) but toon shading ignores them.
+   Toon materials are always smooth-shaded: they have no flatShading option */
 // eslint-disable-next-line no-unused-vars
 export const mat = (c, { metalness, roughness, ...o } = {}) =>
   new THREE.MeshToonMaterial({
     color: c,
     gradientMap: toonRamp(),
-    flatShading: true,
     ...o,
   });
 export function tex(w, h, fn) {

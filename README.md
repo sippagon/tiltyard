@@ -103,13 +103,16 @@ The look is cel-shaded and painterly:
   inks outlines from depth, tone-maps, grades the colour, and adds paper grain and a vignette. On
   High it first applies a brush (Kuwahara) filter.
 
-Settings → Graphics picks the level:
+Settings → Graphics picks the level. **Auto** is the default: it starts on High and, if frames stay
+slower than 45 per second for a couple of seconds of fighting, steps down one level and says so.
+It never steps back up. Choosing a level yourself turns Auto off.
 
-| Level  | What it draws                                              |
-| ------ | ---------------------------------------------------------- |
-| High   | Brush filter, ink outlines, grading, 4× multisampling      |
-| Medium | Ink outlines and grading, no multisampling                 |
-| Low    | Toon lighting and painted textures only; no finishing pass |
+| Level  | What it draws                                               |
+| ------ | ----------------------------------------------------------- |
+| Auto   | High, stepping down to Medium, then Low, if frames run slow |
+| High   | Brush filter, ink outlines, grading, 4× multisampling       |
+| Medium | Ink outlines and grading, no multisampling                  |
+| Low    | Toon lighting and painted textures only; no finishing pass  |
 
 ## Performance
 
@@ -121,10 +124,19 @@ Measured in a 5 v 5 battle, at 1024×768:
 | HUD                              | ~0.1 ms |
 | Our own drawing code             | ~0.2 ms |
 
-Whole frames, including GPU time, at 1536×1152 (median of three runs): Low ~5.4 ms, Medium
-~8.1 ms, High ~11.1 ms. Most of the scene's cost is draw calls: each knight is 28 meshes, about
-300 draw calls in a battle. Merging each knight's meshes would be the next big gain if more
+Whole frames, including GPU time, in a 5 v 5 battle at 1920×1080: about 6–7 ms on Low,
+8.5–9 ms on Medium and 11–12 ms on High on the development laptop. GPU timings there drift between
+runs, so compare changes within one session.
+
+Most of the scene's cost is draw calls. Each knight's rigid parts (the tabard and skirt, the
+shoulder guards and gorget, a weapon's metal fittings) that share a material are merged into one
+mesh (`mergeRigid` in `render/model.js`), which cut a battle from 360 to 300 draw calls and the
+frame by about 1.2 ms in a same-session comparison. Limbs move independently, so each knight is
+still 22–25 meshes; drawing all fighters' limbs as instanced meshes would be the next step if more
 fighters are added.
+
+Shadows use one 2048² map over the arena. Even in the battle arena that is 2.3 cm per shadow
+texel, which is crisp enough that making the shadow area follow the player was not needed.
 
 ## Checking a change keeps the game identical
 

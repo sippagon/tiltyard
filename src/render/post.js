@@ -21,6 +21,7 @@ import { T } from '../core/settings.js';
    skipped and the scene draws straight to the canvas. */
 
 export const QUALITY = [
+  ['auto', 'Auto', 'Starts on High and steps down if your frames run slow'],
   ['high', 'High', 'Painted look: brush filter, ink outlines, colour grading'],
   ['medium', 'Medium', 'Ink outlines and colour grading, lighter on the graphics card'],
   ['low', 'Low', 'No outlines. Fastest, for older computers'],
@@ -118,6 +119,28 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+/* Auto quality: starts on High. While you fight, if frames stay slower than 45 per second for a
+   couple of seconds, it drops one level. It ignores the first seconds of a fight (shaders are still
+   compiling) and never steps back up, so it cannot flip between levels. */
+let autoLevel = 'high',
+  slow = 0,
+  settle = 0;
+/* the level actually drawn */
+export const level = () => (T.gfx === 'auto' ? autoLevel : T.gfx);
+/* call every frame with its real duration; returns the new level when Auto steps down */
+export function watchFrame(dt, fighting) {
+  if (T.gfx !== 'auto' || !fighting || autoLevel === 'low') {
+    slow = settle = 0;
+    return null;
+  }
+  if ((settle += dt) < 3) return null;
+  slow = dt > 1 / 45 ? slow + Math.min(dt, 0.1) : Math.max(0, slow - dt * 0.5);
+  if (slow < 2.5) return null;
+  autoLevel = autoLevel === 'high' ? 'medium' : 'low';
+  slow = settle = 0;
+  return autoLevel;
+}
+
 /* one off-screen image per quality: High smooths edges with 4x multisampling, Medium does not */
 const rts = {};
 let quad, post;
@@ -160,14 +183,15 @@ function setup() {
 /* draw scene through cam to the canvas, with the finishing pass unless quality is low */
 export function present(scene, cam) {
   const R = state.R;
-  if (T.gfx === 'low') {
+  const q = level();
+  if (q === 'low') {
     R.render(scene, cam);
     return;
   }
   const w = R.domElement.width,
     h = R.domElement.height;
   if (!post) setup();
-  const rt = target(T.gfx, w, h);
+  const rt = target(q, w, h);
   const u = post.uniforms;
   u.tColor.value = rt.texture;
   u.tDepth.value = rt.depthTexture;
@@ -175,8 +199,8 @@ export function present(scene, cam) {
   u.near.value = cam.near;
   u.far.value = cam.far;
   u.thick.value = Math.max(1.5, h / 560);
-  u.grade.value = T.gfx === 'high' ? 1 : 0.6;
-  u.paint.value = T.gfx === 'high' ? 1 : 0;
+  u.grade.value = q === 'high' ? 1 : 0.6;
+  u.paint.value = q === 'high' ? 1 : 0;
   u.brush.value = Math.max(1, h / 1000);
   R.setRenderTarget(rt);
   R.render(scene, cam);

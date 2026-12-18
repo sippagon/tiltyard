@@ -4,6 +4,14 @@
 
 ### Changed
 
+- Graphics quality defaults to Auto: starts on High and steps down a level (with a notice) when
+  frames stay below 45 per second during a fight.
+- Fewer draw calls: each knight's rigid parts that share a material are merged into one mesh;
+  a 5 v 5 battle draws 300 calls instead of 360, about 1.2 ms faster per frame.
+- Loadout preview lit with a more neutral key light, so steel reads as steel.
+- Fixed: toon materials were given an unsupported `flatShading` option, which logged about 500
+  warnings per match. Since the cel-shading change everything is smooth-shaded, weapons included.
+
 - Painterly world: a brush-painted sky with clouds, raked dirt with a worn track inside the
   meadow, hand-painted stripes on the pavilions and painted castle stone, all generated at
   start-up. On High a brush (Kuwahara) filter paints the whole image; every level with the
