@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { state } from '../core/state.js';
-import { $, PI, abs, cos, max, min, fxRnd, sin, sqrt } from '../core/util.js';
+import { $, PI, abs, cos, max, min, fxRnd, sin } from '../core/util.js';
+import { paintGround, paintSky, paintStone, paintStripes } from './paint.js';
 
 /* ---------- Scene ---------- */
 let yardG,
@@ -74,50 +75,11 @@ export function init3D() {
       side: THREE.BackSide,
       fog: false,
       toneMapped: false,
-      map: tex(512, 256, (g) => {
-        const q = g.createLinearGradient(0, 0, 0, 135);
-        q.addColorStop(0, '#5d93b8');
-        q.addColorStop(0.6, '#b9cbbf');
-        q.addColorStop(1, '#f3d5a0');
-        g.fillStyle = q;
-        g.fillRect(0, 0, 512, 256);
-        for (let i = 0; i < 46; i++) {
-          g.fillStyle = `rgba(255,244,222,${0.06 + fxRnd() * 0.12})`;
-          const x = fxRnd() * 512,
-            y = 50 + fxRnd() * 60;
-          for (let j = 0; j < 6; j++) {
-            g.beginPath();
-            g.ellipse(x + j * 9 - 25, y + fxRnd() * 5, 16, 3 + fxRnd() * 4, 0, 0, 7);
-            g.fill();
-          }
-        }
-      }),
+      map: paintSky(),
     }),
   );
   state.scene.add(sky);
-  const gt = tex(1024, 1024, (g) => {
-    g.fillStyle = '#75803f';
-    g.fillRect(0, 0, 1024, 1024);
-    for (let i = 0; i < 9000; i++) {
-      g.fillStyle = ['#69753a', '#828a48', '#5f6b34', '#8f9350'][(fxRnd() * 4) | 0];
-      g.fillRect(fxRnd() * 1024, fxRnd() * 1024, 2, 5);
-    }
-    for (let i = 0; i < 2600; i++) {
-      const a = fxRnd() * 7,
-        r = sqrt(fxRnd()) * 165;
-      g.fillStyle = `rgba(${
-        [
-          [141, 108, 66],
-          [122, 90, 54],
-          [158, 126, 80],
-        ][(fxRnd() * 3) | 0]
-      },.32)`;
-      g.beginPath();
-      g.ellipse(512 + cos(a) * r, 512 + sin(a) * r, 4 + fxRnd() * 15, 3 + fxRnd() * 9, fxRnd() * 3, 0, 7);
-      g.fill();
-    }
-  });
-  gt.anisotropy = 8;
+  const gt = paintGround();
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(40, 48),
     mat('#fff', {
@@ -238,13 +200,9 @@ export function yard() {
     state.crowd.instanceMatrix.needsUpdate = crowdH.instanceMatrix.needsUpdate = true;
   };
   /* pavilions, banners, castle, trees */
+  let seed = 100;
   const stripe = (a, b) => {
-    const t = tex(256, 8, (g) => {
-      for (let i = 0; i < 16; i++) {
-        g.fillStyle = i % 2 ? a : b;
-        g.fillRect(i * 16, 0, 16, 8);
-      }
-    });
+    const t = paintStripes(a, b, seed++);
     return mat('#fff', {
       map: t,
       side: THREE.DoubleSide,
@@ -282,7 +240,7 @@ export function yard() {
     add(new THREE.BoxGeometry(0.85, 2, 0.04), mat(cc[i % 3]), x * 0.995, 3.7, z * 0.995, PI / 2 - a, 1);
     add(new THREE.BoxGeometry(0.28, 1.2, 0.06), mat('#f2ead6'), x * 0.993, 3.8, z * 0.993, PI / 2 - a);
   }
-  const stone = mat('#a59a86'),
+  const stone = mat('#fff', { map: paintStone() }),
     roof = mat('#6f4a44');
   [
     [-30, -70, 5, 17],

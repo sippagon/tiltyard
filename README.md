@@ -62,7 +62,8 @@ src/
     model.js            fighter models, weapons, limb solving, sword trails
     renderer.js         per-frame camera and drawing, loadout preview
     interp.js           smooth drawing between fixed fight steps at any refresh rate
-    post.js             finishing pass: ink outlines, tone mapping, colour grading; quality levels
+    post.js             finishing pass: brush filter, ink outlines, grading, grain; quality levels
+    paint.js            brush-painted textures: sky, ground, pavilion cloth, castle stone
   ui/
     menu.js             menu screens, loadout and settings
     controls.js         key rebinding screen
@@ -89,6 +90,27 @@ src/
 - **`innerHTML` only with game constants.** Never pass player-controlled or stored text to it;
   use `textContent` instead.
 
+## Graphics
+
+The look is cel-shaded and painterly:
+
+- **Toon lighting.** Every material comes from `mat()` in `render/scene.js`, a toon material
+  lit in four flat bands from one shared ramp, with hard-edged shadows.
+- **Painted textures.** `render/paint.js` paints the sky, ground, pavilion cloth and castle
+  stone with brush strokes on a canvas at start-up. Each uses its own seed, so the world looks the
+  same on every visit. There are no image files.
+- **Finishing pass.** `render/post.js` draws the scene off-screen, then one full-screen shader
+  inks outlines from depth, tone-maps, grades the colour, and adds paper grain and a vignette. On
+  High it first applies a brush (Kuwahara) filter.
+
+Settings → Graphics picks the level:
+
+| Level  | What it draws                                              |
+| ------ | ---------------------------------------------------------- |
+| High   | Brush filter, ink outlines, grading, 4× multisampling      |
+| Medium | Ink outlines and grading, no multisampling                 |
+| Low    | Toon lighting and painted textures only; no finishing pass |
+
 ## Performance
 
 Measured in a 5 v 5 battle, at 1024×768:
@@ -98,10 +120,11 @@ Measured in a 5 v 5 battle, at 1024×768:
 | Combat simulation (120 Hz steps) | ~0.4 ms |
 | HUD                              | ~0.1 ms |
 | Our own drawing code             | ~0.2 ms |
-| three.js render (incl. shadows)  | ~6–8 ms |
 
-Most of the render time is draw calls: each knight is 28 meshes, about 300 draw calls in a battle.
-Merging each knight's meshes would be the next big gain if more fighters are added.
+Whole frames, including GPU time, at 1536×1152 (median of three runs): Low ~5.4 ms, Medium
+~8.1 ms, High ~11.1 ms. Most of the scene's cost is draw calls: each knight is 28 meshes, about
+300 draw calls in a battle. Merging each knight's meshes would be the next big gain if more
+fighters are added.
 
 ## Checking a change keeps the game identical
 

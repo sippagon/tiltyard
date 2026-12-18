@@ -1,0 +1,221 @@
+import { prng } from '../core/util.js';
+import { tex } from './scene.js';
+
+/* Painted textures for the world: sky, ground, pavilion cloth and castle stone, made from brush
+   strokes on a canvas when the game starts. Each painting uses its own seeded random numbers, so
+   the world looks the same on every visit and painting never touches the game's random numbers. */
+
+const pickOf = (r, list) => list[(r() * list.length) | 0];
+const range = (r, [a, b]) => a + r() * (b - a);
+
+/* one curved stroke of a round brush from (x, y), heading a, length L, width W */
+function stroke(g, r, x, y, a, L, W) {
+  const bend = (r() - 0.5) * L * 0.45,
+    c = Math.cos(a),
+    s = Math.sin(a);
+  g.lineWidth = W;
+  g.beginPath();
+  g.moveTo(x, y);
+  g.quadraticCurveTo(x + (c * L) / 2 - s * bend, y + (s * L) / 2 + c * bend, x + c * L, y + s * L);
+  g.stroke();
+}
+
+/* n strokes; where(r) gives [x, y, heading] for each */
+function strokes(g, r, n, colors, where, len, wid, alpha) {
+  g.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const [x, y, a] = where(r);
+    g.strokeStyle = pickOf(r, colors);
+    g.globalAlpha = range(r, alpha);
+    stroke(g, r, x, y, a, range(r, len), range(r, wid));
+  }
+  g.globalAlpha = 1;
+}
+
+/* sky: a warm late-afternoon gradient with soft brushed clouds. The canvas wraps once around the
+   sky dome; its middle row is the horizon */
+export const paintSky = () =>
+  tex(1024, 512, (g) => {
+    const r = prng(11),
+      q = g.createLinearGradient(0, 0, 0, 270);
+    q.addColorStop(0, '#3f72ad');
+    q.addColorStop(0.45, '#6f9cc6');
+    q.addColorStop(0.8, '#b7cbc8');
+    q.addColorStop(1, '#f2d7a6');
+    g.fillStyle = q;
+    g.fillRect(0, 0, 1024, 512);
+    g.fillStyle = '#f2d7a6';
+    g.fillRect(0, 270, 1024, 242);
+    /* broad brush texture over the whole sky so the gradient is not machine-smooth */
+    strokes(
+      g,
+      r,
+      900,
+      ['#5f8cbf', '#82a8cc', '#a7c0cc', '#e6d6b0'],
+      (r) => {
+        const y = r() * 270;
+        return [r() * 1024, y, (r() - 0.5) * 0.2];
+      },
+      [30, 90],
+      [6, 14],
+      [0.06, 0.14],
+    );
+    for (let i = 0; i < 24; i++) {
+      const cx = r() * 1024,
+        cy = 70 + r() * 150,
+        w = 50 + r() * 130,
+        h = 10 + r() * 18;
+      for (const dx of [-1024, 0, 1024]) {
+        const at = (dy) => (r) => [cx + dx + (r() - 0.5) * w, cy + dy + (r() - 0.5) * h, (r() - 0.5) * 0.25];
+        strokes(g, r, 26, ['#b9a9c2', '#c8b9c6', '#a99fbf'], at(h * 0.5), [18, 46], [5, 11], [0.2, 0.35]);
+        strokes(g, r, 40, ['#fff5df', '#fbe9cc', '#ffffff'], at(0), [18, 52], [6, 13], [0.3, 0.6]);
+      }
+    }
+  });
+
+/* ground: meadow grass, with the packed dirt of the lists in the middle (the canvas spans the
+   whole ground disc; the dirt fills the arena) */
+export const paintGround = () => {
+  const t = tex(1024, 1024, (g) => {
+    const r = prng(23),
+      C = 512;
+    g.fillStyle = '#76813f';
+    g.fillRect(0, 0, 1024, 1024);
+    strokes(
+      g,
+      r,
+      7000,
+      ['#6a7639', '#818b46', '#5d6933', '#949a52', '#a5a35c'],
+      (r) => [r() * 1024, r() * 1024, -Math.PI / 2 + (r() - 0.5) * 0.9],
+      [5, 14],
+      [2, 4],
+      [0.35, 0.8],
+    );
+    /* the dirt: a soft-edged disc, then strokes raked around the centre */
+    const q = g.createRadialGradient(C, C, 40, C, C, 172);
+    q.addColorStop(0, '#b78b56');
+    q.addColorStop(0.85, '#ab8150');
+    q.addColorStop(1, 'rgba(171,129,80,0)');
+    g.fillStyle = q;
+    g.fillRect(0, 0, 1024, 1024);
+    const ring = (rmax) => (r) => {
+      const a = r() * Math.PI * 2,
+        d = Math.sqrt(r()) * rmax;
+      return [C + Math.cos(a) * d, C + Math.sin(a) * d, a + Math.PI / 2 + (r() - 0.5) * 0.5];
+    };
+    strokes(
+      g,
+      r,
+      3200,
+      ['#c09460', '#a77c4a', '#cfa56d', '#94703f', '#b5895a'],
+      ring(165),
+      [8, 26],
+      [3, 7],
+      [0.25, 0.55],
+    );
+    /* worn track where fighters circle, and scattered pebbles */
+    strokes(
+      g,
+      r,
+      700,
+      ['#8c6a40', '#9b774a'],
+      (r) => {
+        const a = r() * Math.PI * 2,
+          d = 95 + (r() - 0.5) * 30;
+        return [C + Math.cos(a) * d, C + Math.sin(a) * d, a + Math.PI / 2];
+      },
+      [10, 24],
+      [3, 6],
+      [0.15, 0.3],
+    );
+    strokes(g, r, 500, ['#d9c3a0', '#7a5b38'], ring(160), [1, 2], [2, 3], [0.4, 0.8]);
+    /* grass tufts creeping over the dirt's edge */
+    strokes(
+      g,
+      r,
+      900,
+      ['#6f7b3c', '#86904a', '#5f6b34'],
+      (r) => {
+        const a = r() * Math.PI * 2,
+          d = 150 + r() * 40;
+        return [C + Math.cos(a) * d, C + Math.sin(a) * d, -Math.PI / 2 + (r() - 0.5) * 1.2];
+      },
+      [5, 12],
+      [2, 4],
+      [0.4, 0.8],
+    );
+  });
+  t.anisotropy = 8;
+  return t;
+};
+
+/* pavilion cloth: two-colour stripes with hand-painted edges and soft fold shadows */
+export const paintStripes = (a, b, seed) =>
+  tex(512, 64, (g) => {
+    const r = prng(seed);
+    g.fillStyle = a;
+    g.fillRect(0, 0, 512, 64);
+    g.fillStyle = b;
+    for (let i = 1; i < 16; i += 2) {
+      const x0 = i * 32,
+        x1 = x0 + 32;
+      g.beginPath();
+      g.moveTo(x0 + (r() - 0.5) * 3, 0);
+      for (let y = 8; y <= 64; y += 8) g.lineTo(x0 + (r() - 0.5) * 3, y);
+      for (let y = 64; y >= 0; y -= 8) g.lineTo(x1 + (r() - 0.5) * 3, y);
+      g.fill();
+    }
+    strokes(
+      g,
+      r,
+      60,
+      ['#000', '#3a2418'],
+      (r) => [r() * 512, 0, Math.PI / 2 + (r() - 0.5) * 0.1],
+      [40, 64],
+      [3, 9],
+      [0.04, 0.09],
+    );
+    strokes(
+      g,
+      r,
+      40,
+      ['#fff'],
+      (r) => [r() * 512, 0, Math.PI / 2 + (r() - 0.5) * 0.1],
+      [40, 64],
+      [2, 5],
+      [0.04, 0.08],
+    );
+  });
+
+/* castle stone: courses of blocks, each a few strokes of a slightly different tone */
+export const paintStone = () =>
+  tex(256, 256, (g) => {
+    const r = prng(5);
+    g.fillStyle = '#a59a86';
+    g.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 16) {
+      let x = (y / 16) % 2 ? -16 : 0;
+      while (x < 256) {
+        const w = 26 + r() * 16;
+        strokes(
+          g,
+          r,
+          5,
+          ['#b3a893', '#9b907c', '#aa9f8b', '#bdb29c'],
+          (r) => [x + 3 + r() * 4, y + 3 + r() * 10, (r() - 0.5) * 0.2],
+          [w - 10, w - 4],
+          [4, 7],
+          [0.5, 0.8],
+        );
+        g.globalAlpha = 0.35;
+        g.fillStyle = '#6f6555';
+        g.fillRect(x, y, 2, 16);
+        g.globalAlpha = 1;
+        x += w;
+      }
+      g.globalAlpha = 0.3;
+      g.fillStyle = '#6f6555';
+      g.fillRect(0, y, 256, 2);
+      g.globalAlpha = 1;
+    }
+  });

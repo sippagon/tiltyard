@@ -4,6 +4,12 @@
 
 ### Changed
 
+- Painterly world: a brush-painted sky with clouds, raked dirt with a worn track inside the
+  meadow, hand-painted stripes on the pavilions and painted castle stone, all generated at
+  start-up. On High a brush (Kuwahara) filter paints the whole image; every level with the
+  finishing pass adds paper grain and a soft vignette. Medium no longer multisamples, so it is
+  lighter than High.
+
 - Fight and effects now draw random numbers from separate generators. three.js takes a random id
   for every object it creates, and particles and sounds draw them mid-fight, so before, any
   graphics change shifted the AI's decisions. Play is as unpredictable as before;
