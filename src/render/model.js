@@ -26,7 +26,7 @@ export class Model {
     };
     /* the body is smooth-shaded; weapons (in gear) stay faceted so their edges read crisply */
     const smooth = { flatShading: false };
-    const steel = mat('#b9bcc0', {
+    const steel = mat('#95a0ad', {
         metalness: 0.55,
         roughness: 0.42,
         ...smooth,
@@ -564,8 +564,11 @@ export class Model {
     [1, -1].forEach((s, i) => {
       const A = this.arm[i];
       if (this.own) {
+        /* first person shows forearms only, no upper arms. While an overhead is raised the
+           sword-arm forearm would hang above the view as a cut-off tube, so it is left out then,
+           as is the off hand of a two-handed weapon */
         A[0].visible = false;
-        A[1].visible = !(ov && s < 0 && !W.one);
+        A[1].visible = !(ov && s < 0 && !W.one) && !(ov > 0.3 && s > 0);
       }
       const sh = this.own ? V(...f.world(0.2 * s, 1.33, -0.06, c * 0.5)) : loc(0.2 * s, 0.5, 0),
         hand = this.hand(s, a, d, c, fa, P),

@@ -11,10 +11,23 @@ let yardG,
   crowdH;
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   UP = [0, 1, 0];
-export const mat = (c, o = {}) =>
-  new THREE.MeshStandardMaterial({
+/* Cel shading: every surface is lit in a few flat bands instead of a smooth falloff. The ramp is
+   shared by all materials; its values are the brightness of each band, darkest first. */
+let ramp;
+const toonRamp = () =>
+  (ramp ??= (() => {
+    const t = new THREE.DataTexture(new Uint8Array([92, 150, 208, 255]), 4, 1, THREE.RedFormat);
+    t.minFilter = t.magFilter = THREE.NearestFilter;
+    t.generateMipmaps = false;
+    t.needsUpdate = true;
+    return t;
+  })());
+/* metalness and roughness are accepted (callers describe the surface) but toon shading ignores them */
+// eslint-disable-next-line no-unused-vars
+export const mat = (c, { metalness, roughness, ...o } = {}) =>
+  new THREE.MeshToonMaterial({
     color: c,
-    roughness: 0.85,
+    gradientMap: toonRamp(),
     flatShading: true,
     ...o,
   });
@@ -34,14 +47,15 @@ export function init3D() {
   });
   state.R.setPixelRatio(min(devicePixelRatio || 1, 1.5));
   state.R.shadowMap.enabled = true;
-  state.R.shadowMap.type = THREE.PCFSoftShadowMap;
+  /* crisp shadow edges suit the cel look better than soft ones */
+  state.R.shadowMap.type = THREE.PCFShadowMap;
   state.R.toneMapping = THREE.ACESFilmicToneMapping;
-  state.R.toneMappingExposure = 1.12;
+  state.R.toneMappingExposure = 0.98;
   state.scene = new THREE.Scene();
   state.scene.fog = new THREE.Fog('#e6c99b', 22, 120);
   state.cam = new THREE.PerspectiveCamera(70, 1, 0.04, 260);
   state.cam.rotation.order = 'YXZ';
-  state.scene.add(new THREE.HemisphereLight('#ffe9c9', '#5b5a35', 1.5));
+  state.scene.add(new THREE.HemisphereLight('#ffe9c9', '#5b5a35', 1.15));
   const sun = new THREE.DirectionalLight('#ffd08a', 3.1);
   sun.position.set(-13, 15, 10);
   sun.castShadow = true;

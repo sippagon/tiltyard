@@ -7,3 +7,4 @@ Thumbs.db
 !.vscode/extensions.json
 .idea/
 .claude/settings.local.json
+__det*.html

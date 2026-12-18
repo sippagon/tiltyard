@@ -62,6 +62,7 @@ src/
     model.js            fighter models, weapons, limb solving, sword trails
     renderer.js         per-frame camera and drawing, loadout preview
     interp.js           smooth drawing between fixed fight steps at any refresh rate
+    post.js             finishing pass: ink outlines, tone mapping, colour grading; quality levels
   ui/
     menu.js             menu screens, loadout and settings
     controls.js         key rebinding screen

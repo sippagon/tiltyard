@@ -4,6 +4,12 @@
 
 ### Changed
 
+- Cel-shaded look: toon lighting in four flat bands, crisp shadows, and ink outlines drawn in
+  one full-screen pass from depth, with colour grading. New Settings → Graphics: High, Medium or
+  Low (no outlines, fastest).
+- First person: the sword-arm forearm is hidden while an overhead is raised, instead of hanging
+  above the view as a cut-off tube.
+
 - Slimmer knights: a torso that tapers from chest to waist, a rounded great helm, smaller
   shoulder guards, thinner arms and legs, narrower shoulders and hips, and smooth shading on the
   body (weapons stay faceted). Hit areas are unchanged, so fights play the same.

@@ -6,6 +6,7 @@ import { T } from '../core/settings.js';
 import { $, PI, abs, calm, clamp, cos, ease, hypot, lerp, max, min, rnd, sin } from '../core/util.js';
 import { Model } from './model.js';
 import { mat } from './scene.js';
+import { present } from './post.js';
 
 /* loadout preview: our knight, with the chosen weapon, alone on a stage, trying a swing now and then */
 let pv = null;
@@ -91,7 +92,7 @@ function preview(dt, t) {
     state.cam.fov = 55;
     state.cam.updateProjectionMatrix();
   }
-  state.R.render(sc, state.cam);
+  present(sc, state.cam);
 }
 export function render(dt, t) {
   if (!$('menu').hidden && state.screen === 'loadout') {
@@ -209,5 +210,5 @@ export function render(dt, t) {
       state.cam.rotation.set(p + (rnd() - 0.5) * 0.02 * s, state.me.yaw + (rnd() - 0.5) * 0.02 * s, 0);
     }
   }
-  state.R.render(state.scene, state.cam);
+  present(state.scene, state.cam);
 }

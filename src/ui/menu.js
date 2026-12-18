@@ -1,4 +1,5 @@
 import { state } from '../core/state.js';
+import { QUALITY } from '../render/post.js';
 import { FOES } from '../combat/foes.js';
 import { MAIN, SECOND, WEAPONS } from '../combat/weapons.js';
 import { SLIDERS, T, VSL, save } from '../core/settings.js';
@@ -127,6 +128,8 @@ export function initMenu() {
   if (!MAIN.includes(T.weapon)) T.weapon = 'long';
   if (!SECOND.includes(T.second)) T.second = 'short';
   if (!['fp', 'tp'].includes(T.view)) T.view = 'fp';
+  if (!QUALITY.some(([k]) => k === T.gfx)) T.gfx = 'high';
+  radio('gfx', 'gfx', QUALITY, T.gfx);
   radio('modes', 'mode', MODES, modeOf());
   radio(
     'foes',
@@ -204,6 +207,10 @@ export function initMenu() {
   sync();
   $('views').addEventListener('change', (e) => {
     T.view = e.target.value;
+    save();
+  });
+  $('gfx').addEventListener('change', (e) => {
+    T.gfx = e.target.value;
     save();
   });
   $('reset').onclick = () => {

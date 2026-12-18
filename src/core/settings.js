@@ -20,6 +20,7 @@ export const T = {
   sound: true,
   mdir: false,
   view: 'fp',
+  gfx: 'high',
   fov: 100,
   lvl: 'knight',
   second: 'short',
