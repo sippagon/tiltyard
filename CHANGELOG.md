@@ -4,6 +4,11 @@
 
 ### Changed
 
+- Smooth motion on any monitor: frames are drawn between fixed fight steps, and mouse look is
+  applied every frame. Before, 144 Hz screens repeated one frame in six and 240 Hz half of them.
+- The mouse stays captured during a fight; if the browser refuses, the fight waits with a
+  "Click to fight" prompt. Mouse input is raw (unaccelerated) where the browser supports it.
+
 - Split the single-file `Tiltyard-0.0.1-alpha.html` into a Vite project: `index.html`, three CSS
   files and 22 ES modules under `src/`. Seeded runs of the duel, battle, outnumbered and champion
   modes give results identical to the original.

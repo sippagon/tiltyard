@@ -61,6 +61,7 @@ src/
     scene.js            renderer, lighting, arena, crowd, particles
     model.js            fighter models, weapons, limb solving, sword trails
     renderer.js         per-frame camera and drawing, loadout preview
+    interp.js           smooth drawing between fixed fight steps at any refresh rate
   ui/
     menu.js             menu screens, loadout and settings
     controls.js         key rebinding screen
@@ -116,6 +117,11 @@ against the original single-file build. To compare two versions:
 3. Do the same on the old version. The hashes must match exactly. Delete the copy afterwards.
 
 ### Notes for contributors
+
+- The fight runs in fixed 1/120 s steps. Each frame is drawn part-way between the last two
+  steps (`render/interp.js`), and the player's view adds the mouse turn the next step will apply.
+  The blended values are put back after drawing, so drawing must never change fighter state.
+  Any new fighter value that moves smoothly and is drawn should be added to that module.
 
 - Game state that several modules both read and write (`now`, `fighters`, `me`, `mode`, `score`
   and so on) lives on the `state` object in `src/core/state.js`. Read and assign it as

@@ -5,9 +5,9 @@ import { render } from '../render/renderer.js';
 import { react } from '../ui/feedback.js';
 import { hud } from '../ui/hud.js';
 import { mouseReady } from '../input/input.js';
+import { STEP, snapshot, withInterpolation } from '../render/interp.js';
 
 /* ---------- Frame ---------- */
-const STEP = 1 / 120;
 let last = 0,
   fx = 0;
 export function advance(dt) {
@@ -23,6 +23,7 @@ export function advance(dt) {
   state.acc += dt;
   while (state.acc >= STEP) {
     state.acc -= STEP;
+    snapshot();
     simStep(STEP);
     react();
   }
@@ -36,5 +37,7 @@ export function frame(ms) {
     if (mouseReady()) advance(dt);
     hud();
   }
-  render(dt, ms / 1000);
+  /* draw part-way between the last two fight steps, so every frame moves evenly */
+  const live = state.mode === 'play' || state.mode === 'pause';
+  withInterpolation(live ? state.acc / STEP : 1, state.mode === 'play', () => render(dt, ms / 1000));
 }
