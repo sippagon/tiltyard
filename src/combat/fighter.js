@@ -1,6 +1,6 @@
 import { state } from '../core/state.js';
 import { FOES } from './foes.js';
-import { bearing, inBox, parry, strike } from './hits.js';
+import { RIPOSTE_WINDOW, bearing, inBox, parry, strike } from './hits.js';
 import {
   BEAT,
   BOWA,
@@ -181,7 +181,7 @@ export class Fighter {
       this.atk.fromBlock = st === 'block';
       return;
     }
-    /* feint: switch to a different attack at any point before the grunt, once per attack, also from a held attack or a counter */
+    /* feint: switch to a different attack at any point before the grunt, once per attack, also from a held attack, a riposte or a counter (a riposte keeps its auto-parry) */
     if (st === 'windup') {
       if (!this.canFeint() || (this.atk.k === k && this.atk.s === s) || this.st < 7) return;
       const { gt, fromBlock } = this.atk;
@@ -214,9 +214,7 @@ export class Fighter {
   }
   canFeint() {
     const a = this.atk;
-    return (
-      this.state === 'windup' && !a.go && !a.sp && !a.run && !a.fe && (a.mode !== 'riposte' || a.counter)
-    );
+    return this.state === 'windup' && !a.go && !a.sp && !a.run && !a.fe;
   }
   /* special: slow, very strong, can be blocked but not feinted, cancelled or countered */
   special() {
@@ -981,7 +979,7 @@ export class Fighter {
         return;
       }
       if (jab && d.state === 'block' && abs(wrap(bearing(d, this) - d.yaw)) < d.W.arc) {
-        d.rip = 0.6;
+        d.rip = RIPOSTE_WINDOW;
         this.set('flinch', 0.55);
         emit('parry', {
           f: d,

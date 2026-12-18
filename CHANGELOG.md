@@ -4,6 +4,14 @@
 
 ### Changed
 
+- Ripostes and counters, closer to Chivalry 2:
+  - **Ripostes can be feinted** into another attack; the feint keeps the riposte's auto-parry.
+  - **Auto-parry chains:** each blow a riposte or counter turns aside keeps its auto-parry up for
+    another 0.3 s, so a second attacker queuing in right behind the first is turned aside too.
+    Those turn-asides are perfect parries: no stamina, no push back.
+  - **Counters** no longer give 25 stamina back; they are perfect parries that cost nothing.
+  - **Riposte window** is 0.5 s after a block (was 0.6 s), the wiki's figure.
+
 - Combat, closer to Chivalry 2:
   - **Initiative.** A clean hit stuns the victim long enough that the attacker's immediate combo
     always strikes before the victim's fastest attack, for every pair of weapons; the victim can

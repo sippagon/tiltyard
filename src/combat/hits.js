@@ -52,6 +52,10 @@ const covers = (d, p) => {
    the victim's fastest attack could, whatever the two weapons. The victim can still block it: the
    stun ends at least a quarter of a second before that combo swings. Never shorter than the plain
    flinch, and at most 1.1 s. */
+/* how long after a block you can riposte, and how far each turned-aside strike extends an
+   auto-parry (Chivalry 2 wiki: about half a second to riposte) */
+export const RIPOSTE_WINDOW = 0.5;
+const AUTOPARRY_CHAIN = 0.3;
 const windups = (w) => [w.slash[0], w.over[0], w.stab[0]];
 function stun(a, d, A) {
   const base = (A.sp ? 0.8 : 0.44) + a.W.stag,
@@ -99,8 +103,8 @@ export function strike(a, d, zone, p, haft) {
     a.vz *= 0.2;
   };
   if (counter) {
+    /* a counter is a perfect parry: it costs the defender nothing (and, as in Chivalry 2, gives nothing back) */
     bounce();
-    d.st = min(100, d.st + 25);
     D.mode = 'riposte';
     D.counter = true;
     D.heavy = false;
@@ -117,10 +121,18 @@ export function strike(a, d, zone, p, haft) {
   }
   if (guard) {
     bounce();
-    d.spend(((a.stat(A)[3] + (A.heavy ? a.W.hv : 0)) / 3) * (A.heavy ? 1.35 : 1) * a.W.drain * d.W.guard);
-    const l = hypot(d.x - a.x, d.z - a.z) || 1;
-    d.vx += ((d.x - a.x) / l) * 1.5;
-    d.vz += ((d.z - a.z) / l) * 1.5;
+    /* a riposte or counter turned this strike aside with its auto-parry: as in Chivalry 2 the
+       auto-parry stays up a little longer each time, so attackers queuing in get chained away */
+    /* that turn-aside is a perfect parry like a counter: no stamina, no push back. A held block
+       pays a third of the blow (more for heavies and draining weapons) and is pushed back a little */
+    const auto = d.state !== 'block';
+    if (auto) D.gt = max(D.gt, state.now + AUTOPARRY_CHAIN);
+    else {
+      d.spend(((a.stat(A)[3] + (A.heavy ? a.W.hv : 0)) / 3) * (A.heavy ? 1.35 : 1) * a.W.drain * d.W.guard);
+      const l = hypot(d.x - a.x, d.z - a.z) || 1;
+      d.vx += ((d.x - a.x) / l) * 1.5;
+      d.vz += ((d.z - a.z) / l) * 1.5;
+    }
     if (d.st <= 0) {
       d.guardBreak();
       emit('parry', {
@@ -130,7 +142,7 @@ export function strike(a, d, zone, p, haft) {
       });
       return;
     }
-    if (d.state === 'block') d.rip = A.sp ? 0 : 0.6;
+    if (d.state === 'block') d.rip = A.sp ? 0 : RIPOSTE_WINDOW;
     emit('parry', {
       f: d,
       d: a,
