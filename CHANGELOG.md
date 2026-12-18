@@ -4,6 +4,10 @@
 
 ### Changed
 
+- Fixed: slashes swung from the left (every combo slash and riposte) drew the sword mirrored, so
+  it pointed the wrong way and jumped up to 2 m between frames. The blade now matches where it
+  actually hits in every view.
+
 - Smoother play on large and high-DPI screens: High no longer uses 4× multisampling, which cost
   about a third of the frame (in a big window at 150% scaling, 18–21 ms down to 13–14 ms).
 - Auto quality now aims for 60 fps: it steps down when more than one frame in eight misses 60,

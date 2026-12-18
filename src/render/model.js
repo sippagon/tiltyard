@@ -541,19 +541,21 @@ export class Model {
       b.y = 0.05;
     }
     const d = b.clone().sub(a).normalize();
+    /* the sword's orientation: blade along d, edge across it. The edge comes from a reference
+       direction (up for slashes, so the edge leads the swing; the body's right otherwise). If the
+       blade points along that reference the cross product vanishes, so fall back to another */
     const X = V(cy, 0, -sy);
     if (f.state === 'block') X.set(0, 1, 0);
-    const edge = V()
-        .crossVectors(
-          d,
-          (f.state === 'release' && f.atk.k === 'slash') || (f.state === 'windup' && f.atk.k === 'slash')
-            ? V(0, 1, 0)
-            : X,
-        )
-        .normalize(),
-      ed = V().crossVectors(edge, d);
-    if ((f.state === 'release' && f.atk.k === 'slash') || (f.state === 'windup' && f.atk.k === 'slash')) {
-      edge.multiplyScalar(-f.atk.s);
+    const slashing = (f.state === 'release' || f.state === 'windup') && f.atk.k === 'slash';
+    const edge = V().crossVectors(d, slashing ? V(0, 1, 0) : X);
+    if (edge.lengthSq() < 1e-6) edge.crossVectors(d, slashing ? X : V(0, 0, 1));
+    edge.normalize();
+    const ed = V().crossVectors(edge, d);
+    /* a slash's edge faces the way it swings: turn the blade half a turn about its own length for
+       slashes from the right. Both cross axes must flip together; flipping only one mirrors the
+       sword, which no rotation can show, and it was drawn pointing the wrong way */
+    if (slashing && f.atk.s > 0) {
+      edge.negate();
       ed.negate();
     }
     if (W.bow && !fa) {
