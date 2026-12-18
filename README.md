@@ -103,16 +103,24 @@ The look is cel-shaded and painterly:
   inks outlines from depth, tone-maps, grades the colour, and adds paper grain and a vignette. On
   High it first applies a brush (Kuwahara) filter.
 
-Settings → Graphics picks the level. **Auto** is the default: it starts on High and, if frames stay
-slower than 45 per second for a couple of seconds of fighting, steps down one level and says so.
-It never steps back up. Choosing a level yourself turns Auto off.
+Settings → Graphics picks the level. **Auto** is the default and aims for 60 frames a second: it
+starts on High at full resolution and, if more than one frame in eight misses 60 fps over two
+seconds of fighting, steps down a rung and says so: resolution 85%, then 70% (the painted look hides
+the softness), then Medium, then Low. It ignores the first seconds of a fight and single stalls,
+and does not step back up during the session. Choosing a level yourself turns Auto off.
 
-| Level  | What it draws                                               |
-| ------ | ----------------------------------------------------------- |
-| Auto   | High, stepping down to Medium, then Low, if frames run slow |
-| High   | Brush filter, ink outlines, grading, 4× multisampling       |
-| Medium | Ink outlines and grading, no multisampling                  |
-| Low    | Toon lighting and painted textures only; no finishing pass  |
+| Level  | What it draws                                                |
+| ------ | ------------------------------------------------------------ |
+| Auto   | High; lowers resolution, then effects, if frames miss 60 fps |
+| High   | Brush filter, ink outlines, grading, grain and vignette      |
+| Medium | Ink outlines and lighter grading, no brush filter            |
+| Low    | Toon lighting and painted textures only; no finishing pass   |
+
+The canvas is drawn at up to 1.5 pixels per CSS pixel, re-checked every frame so it follows the
+screen's scaling (it changes when the window moves to another screen), times Auto's resolution.
+There is no multisampling: in a same-session test it took about 2.8 ms of a 12 ms frame, and the
+ink outlines already smooth the edges that matter. A test of the postprocessing library on the
+same work was about 2.4 ms slower than this pass, so it is not used.
 
 ## Performance
 
@@ -124,9 +132,10 @@ Measured in a 5 v 5 battle, at 1024×768:
 | HUD                              | ~0.1 ms |
 | Our own drawing code             | ~0.2 ms |
 
-Whole frames, including GPU time, in a 5 v 5 battle at 1920×1080: about 6–7 ms on Low,
-8.5–9 ms on Medium and 11–12 ms on High on the development laptop. GPU timings there drift between
-runs, so compare changes within one session.
+Whole frames, including GPU time, in a 5 v 5 battle at 150% screen scaling with a 2277×1873
+canvas, on the development laptop: High about 13–14 ms (it was 18–21 ms with the old 4×
+multisampling, which missed 60 fps), Auto at 85% resolution about 10 ms, at 70% about 7.6 ms.
+GPU timings there drift between runs, so compare changes within one session.
 
 Most of the scene's cost is draw calls. Each knight's rigid parts (the tabard and skirt, the
 shoulder guards and gorget, a weapon's metal fittings) that share a material are merged into one

@@ -4,6 +4,13 @@
 
 ### Changed
 
+- Smoother play on large and high-DPI screens: High no longer uses 4× multisampling, which cost
+  about a third of the frame (in a big window at 150% scaling, 18–21 ms down to 13–14 ms).
+- Auto quality now aims for 60 fps: it steps down when more than one frame in eight misses 60,
+  lowering the resolution to 85% and 70% before turning effects off.
+- The drawing resolution follows the screen's scaling, re-checked every frame; it used to be read
+  once at start-up.
+
 - Graphics quality defaults to Auto: starts on High and steps down a level (with a notice) when
   frames stay below 45 per second during a fight.
 - Fewer draw calls: each knight's rigid parts that share a material are merged into one mesh;

@@ -6,7 +6,26 @@ import { T } from '../core/settings.js';
 import { $, PI, abs, calm, clamp, cos, ease, hypot, lerp, max, min, fxRnd, sin } from '../core/util.js';
 import { Model } from './model.js';
 import { mat } from './scene.js';
-import { present } from './post.js';
+import { present, renderScale } from './post.js';
+
+/* Match the canvas to the window, the screen's scaling and Auto's resolution, checked every frame:
+   scaling changes when the window moves to another screen or the user zooms. The canvas is drawn
+   at up to 1.5 pixels per CSS pixel (sharper adds cost the painted look does not need) and
+   stretched to fill the window. */
+function fit() {
+  const R = state.R,
+    w = innerWidth,
+    h = innerHeight,
+    pr = min(devicePixelRatio || 1, 1.5) * renderScale();
+  if (R.w === w && R.h === h && R.pr === pr) return;
+  R.setPixelRatio(pr);
+  R.setSize(w, h, false);
+  R.w = w;
+  R.h = h;
+  R.pr = pr;
+  state.cam.aspect = w / h;
+  state.cam.updateProjectionMatrix();
+}
 
 /* loadout preview: our knight, with the chosen weapon, alone on a stage, trying a swing now and then */
 let pv = null;
@@ -96,15 +115,7 @@ function preview(dt, t) {
 }
 export function render(dt, t) {
   if (!$('menu').hidden && state.screen === 'loadout') {
-    const w = innerWidth,
-      h = innerHeight;
-    if (state.R.w !== w || state.R.h !== h) {
-      state.R.setSize(w, h, false);
-      state.R.w = w;
-      state.R.h = h;
-      state.cam.aspect = w / h;
-      state.cam.updateProjectionMatrix();
-    }
+    fit();
     preview(dt, t);
     state.cam.rotation.set(0, 0, 0);
     return;
@@ -136,13 +147,7 @@ export function render(dt, t) {
   state.crowd.tick(t);
   const w = innerWidth,
     h = innerHeight;
-  if (state.R.w !== w || state.R.h !== h) {
-    state.R.setSize(w, h, false);
-    state.R.w = w;
-    state.R.h = h;
-    state.cam.aspect = w / h;
-    state.cam.updateProjectionMatrix();
-  }
+  fit();
   const menu = state.mode === 'menu' || state.mode === 'over',
     tp = T.view === 'tp' && !menu;
   state.models.forEach((m) => {

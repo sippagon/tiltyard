@@ -21,7 +21,7 @@ import { T } from '../core/settings.js';
    skipped and the scene draws straight to the canvas. */
 
 export const QUALITY = [
-  ['auto', 'Auto', 'Starts on High and steps down if your frames run slow'],
+  ['auto', 'Auto', 'High, lowering resolution and then effects if needed to hold 60 frames a second'],
   ['high', 'High', 'Painted look: brush filter, ink outlines, colour grading'],
   ['medium', 'Medium', 'Ink outlines and colour grading, lighter on the graphics card'],
   ['low', 'Low', 'No outlines. Fastest, for older computers'],
@@ -119,29 +119,52 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
-/* Auto quality: starts on High. While you fight, if frames stay slower than 45 per second for a
-   couple of seconds, it drops one level. It ignores the first seconds of a fight (shaders are still
-   compiling) and never steps back up, so it cannot flip between levels. */
-let autoLevel = 'high',
-  slow = 0,
-  settle = 0;
-/* the level actually drawn */
-export const level = () => (T.gfx === 'auto' ? autoLevel : T.gfx);
-/* call every frame with its real duration; returns the new level when Auto steps down */
+/* Auto quality aims for 60 frames a second. It starts on High at full resolution. While you fight,
+   if more than one frame in eight misses 60 fps across two seconds, it steps down one rung of
+   LADDER: first the resolution (85%, then 70%; the painted look hides the softness), and only then
+   the effects. It ignores the first seconds of a fight (shaders are still compiling) and single
+   stalls, and it does not step back up during the session, so it cannot flip between levels. */
+const LADDER = [
+  ['high', 1],
+  ['high', 0.85],
+  ['high', 0.7],
+  ['medium', 0.7],
+  ['low', 0.7],
+];
+const BUDGET = 1 / 55; // a frame longer than this missed 60 fps
+let rung = 0,
+  settle = 0,
+  frames = [];
+/* the level actually drawn, and the share of full resolution to draw at */
+export const level = () => (T.gfx === 'auto' ? LADDER[rung][0] : T.gfx);
+export const renderScale = () => (T.gfx === 'auto' ? LADDER[rung][1] : 1);
+/* call every frame with its real duration; returns a short description when Auto steps down */
 export function watchFrame(dt, fighting) {
-  if (T.gfx !== 'auto' || !fighting || autoLevel === 'low') {
-    slow = settle = 0;
+  if (T.gfx !== 'auto' || !fighting || rung === LADDER.length - 1) {
+    settle = 0;
+    frames = [];
     return null;
   }
   if ((settle += dt) < 3) return null;
-  slow = dt > 1 / 45 ? slow + Math.min(dt, 0.1) : Math.max(0, slow - dt * 0.5);
-  if (slow < 2.5) return null;
-  autoLevel = autoLevel === 'high' ? 'medium' : 'low';
-  slow = settle = 0;
-  return autoLevel;
+  frames.push(dt);
+  let span = frames.reduce((a, b) => a + b, 0);
+  while (span - frames[0] >= 2) span -= frames.shift();
+  if (span < 2) return null;
+  const missed = frames.filter((d) => d > BUDGET).length;
+  if (missed * 8 <= frames.length) return null;
+  rung++;
+  settle = 0;
+  frames = [];
+  const [q, sc] = LADDER[rung];
+  return q === LADDER[rung - 1][0]
+    ? `resolution ${Math.round(sc * 100)}%`
+    : q === 'medium'
+      ? 'Medium'
+      : 'Low';
 }
 
-/* one off-screen image per quality: High smooths edges with 4x multisampling, Medium does not */
+/* the off-screen image the scene is drawn into. No multisampling: in a test it took 2.8 ms of a 12 ms frame,
+   and the ink outlines already smooth the edges that matter */
 const rts = {};
 let quad, post;
 const qcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -151,7 +174,6 @@ function target(q, w, h) {
   if (!rt) {
     rt = rts[q] = new THREE.WebGLRenderTarget(w, h, {
       type: THREE.HalfFloatType,
-      samples: q === 'high' ? 4 : 0,
     });
     rt.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType);
   } else if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
@@ -191,7 +213,7 @@ export function present(scene, cam) {
   const w = R.domElement.width,
     h = R.domElement.height;
   if (!post) setup();
-  const rt = target(q, w, h);
+  const rt = target('main', w, h);
   const u = post.uniforms;
   u.tColor.value = rt.texture;
   u.tDepth.value = rt.depthTexture;
