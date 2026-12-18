@@ -4,6 +4,11 @@
 
 ### Changed
 
+- Fight and effects now draw random numbers from separate generators. three.js takes a random id
+  for every object it creates, and particles and sounds draw them mid-fight, so before, any
+  graphics change shifted the AI's decisions. Play is as unpredictable as before;
+  `tiltyard.seed(n)` makes fights repeatable for testing.
+
 - Cel-shaded look: toon lighting in four flat bands, crisp shadows, and ink outlines drawn in
   one full-screen pass from depth, with colour grading. New Settings → Graphics: High, Medium or
   Low (no outlines, fastest).

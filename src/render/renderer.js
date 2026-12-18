@@ -3,7 +3,7 @@ import { state } from '../core/state.js';
 import { Fighter } from '../combat/fighter.js';
 import { FOES } from '../combat/foes.js';
 import { T } from '../core/settings.js';
-import { $, PI, abs, calm, clamp, cos, ease, hypot, lerp, max, min, rnd, sin } from '../core/util.js';
+import { $, PI, abs, calm, clamp, cos, ease, hypot, lerp, max, min, fxRnd, sin } from '../core/util.js';
 import { Model } from './model.js';
 import { mat } from './scene.js';
 import { present } from './post.js';
@@ -167,10 +167,10 @@ export function render(dt, t) {
       ey = lerp(1.68 - 0.56 * state.me.crouch + bob, 0.3, fa),
       [dx, dz] = state.me.dir(),
       s = calm ? 0 : state.shake;
-    state.cam.position.set(state.me.x + dx * 0.07 + (rnd() - 0.5) * 0.03 * s, ey, state.me.z + dz * 0.07);
+    state.cam.position.set(state.me.x + dx * 0.07 + (fxRnd() - 0.5) * 0.03 * s, ey, state.me.z + dz * 0.07);
     state.cam.rotation.set(
-      state.me.pitch + (rnd() - 0.5) * 0.045 * s,
-      state.me.yaw + (rnd() - 0.5) * 0.045 * s,
+      state.me.pitch + (fxRnd() - 0.5) * 0.045 * s,
+      state.me.yaw + (fxRnd() - 0.5) * 0.045 * s,
       (calm ? 0 : -state.me.an.tw * 0.05) + fa * 1.1,
     );
     if (!calm) {
@@ -207,7 +207,7 @@ export function render(dt, t) {
         max(0.3, lerp(1.62 - 0.42 * state.me.crouch, 0.5, fa) + 0.5 - fy * dd),
         state.me.z - fz * dd + rz * 0.78,
       );
-      state.cam.rotation.set(p + (rnd() - 0.5) * 0.02 * s, state.me.yaw + (rnd() - 0.5) * 0.02 * s, 0);
+      state.cam.rotation.set(p + (fxRnd() - 0.5) * 0.02 * s, state.me.yaw + (fxRnd() - 0.5) * 0.02 * s, 0);
     }
   }
   present(state.scene, state.cam);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { state } from '../core/state.js';
-import { $, PI, abs, cos, max, min, rnd, sin, sqrt } from '../core/util.js';
+import { $, PI, abs, cos, max, min, fxRnd, sin, sqrt } from '../core/util.js';
 
 /* ---------- Scene ---------- */
 let yardG,
@@ -82,12 +82,12 @@ export function init3D() {
         g.fillStyle = q;
         g.fillRect(0, 0, 512, 256);
         for (let i = 0; i < 46; i++) {
-          g.fillStyle = `rgba(255,244,222,${0.06 + rnd() * 0.12})`;
-          const x = rnd() * 512,
-            y = 50 + rnd() * 60;
+          g.fillStyle = `rgba(255,244,222,${0.06 + fxRnd() * 0.12})`;
+          const x = fxRnd() * 512,
+            y = 50 + fxRnd() * 60;
           for (let j = 0; j < 6; j++) {
             g.beginPath();
-            g.ellipse(x + j * 9 - 25, y + rnd() * 5, 16, 3 + rnd() * 4, 0, 0, 7);
+            g.ellipse(x + j * 9 - 25, y + fxRnd() * 5, 16, 3 + fxRnd() * 4, 0, 0, 7);
             g.fill();
           }
         }
@@ -99,21 +99,21 @@ export function init3D() {
     g.fillStyle = '#75803f';
     g.fillRect(0, 0, 1024, 1024);
     for (let i = 0; i < 9000; i++) {
-      g.fillStyle = ['#69753a', '#828a48', '#5f6b34', '#8f9350'][(rnd() * 4) | 0];
-      g.fillRect(rnd() * 1024, rnd() * 1024, 2, 5);
+      g.fillStyle = ['#69753a', '#828a48', '#5f6b34', '#8f9350'][(fxRnd() * 4) | 0];
+      g.fillRect(fxRnd() * 1024, fxRnd() * 1024, 2, 5);
     }
     for (let i = 0; i < 2600; i++) {
-      const a = rnd() * 7,
-        r = sqrt(rnd()) * 165;
+      const a = fxRnd() * 7,
+        r = sqrt(fxRnd()) * 165;
       g.fillStyle = `rgba(${
         [
           [141, 108, 66],
           [122, 90, 54],
           [158, 126, 80],
-        ][(rnd() * 3) | 0]
+        ][(fxRnd() * 3) | 0]
       },.32)`;
       g.beginPath();
-      g.ellipse(512 + cos(a) * r, 512 + sin(a) * r, 4 + rnd() * 15, 3 + rnd() * 9, rnd() * 3, 0, 7);
+      g.ellipse(512 + cos(a) * r, 512 + sin(a) * r, 4 + fxRnd() * 15, 3 + fxRnd() * 9, fxRnd() * 3, 0, 7);
       g.fill();
     }
   });
@@ -214,18 +214,18 @@ export function yard() {
   /* crowd */
   const cs = [];
   for (let i = 0; i < 150; i++) {
-    const a = rnd() * PI * 2,
-      r = Z + 1.6 + (i % 3) * 0.85 + rnd() * 0.3;
-    cs.push([cos(a) * r, sin(a) * r, -a - PI / 2, 0.9 + rnd() * 0.2, rnd() * 7]);
+    const a = fxRnd() * PI * 2,
+      r = Z + 1.6 + (i % 3) * 0.85 + fxRnd() * 0.3;
+    cs.push([cos(a) * r, sin(a) * r, -a - PI / 2, 0.9 + fxRnd() * 0.2, fxRnd() * 7]);
   }
   const cc = ['#a3182a', '#2b6cb0', '#d9a521', '#4b6b3a', '#7a5a3a', '#e6dcc3', '#6b3a5b'];
   state.crowd = inst(new THREE.CylinderGeometry(0.16, 0.27, 1.35, 7), mat('#fff'), 150, (i, I) => {
     put(I, i, cs[i][0], 0.68, cs[i][1]);
-    I.setColorAt(i, new THREE.Color(cc[(rnd() * 7) | 0]));
+    I.setColorAt(i, new THREE.Color(cc[(fxRnd() * 7) | 0]));
   });
   crowdH = inst(new THREE.IcosahedronGeometry(0.16, 1), mat('#fff'), 150, (i, I) => {
     put(I, i, cs[i][0], 1.5, cs[i][1]);
-    I.setColorAt(i, new THREE.Color(['#c98e68', '#e0ad86', '#8a5a3c', '#5d3b28'][(rnd() * 4) | 0]));
+    I.setColorAt(i, new THREE.Color(['#c98e68', '#e0ad86', '#8a5a3c', '#5d3b28'][(fxRnd() * 4) | 0]));
   });
   state.crowd.tick = (t) => {
     state.cheer = max(0, state.cheer - 0.006);
@@ -302,9 +302,9 @@ export function yard() {
     o.scale.y = 0.7;
   }
   inst(new THREE.ConeGeometry(1.7, 6, 7), mat('#4f6136'), 70, (i, I) => {
-    const a = rnd() * PI * 2,
-      r = Z + 21 + rnd() * 38,
-      s = 0.7 + rnd() * 0.8;
+    const a = fxRnd() * PI * 2,
+      r = Z + 21 + fxRnd() * 38,
+      s = 0.7 + fxRnd() * 0.8;
     put(I, i, cos(a) * r, 3 * s, sin(a) * r, a, [s, s, s]);
   });
 }
@@ -315,12 +315,12 @@ export function burst(p, n, col, sp, size = 1, dir) {
     o.visible = true;
     o.position.set(...p);
     o.material.color.set(col);
-    o.v.set((rnd() - 0.5) * sp, rnd() * sp * 0.6, (rnd() - 0.5) * sp);
+    o.v.set((fxRnd() - 0.5) * sp, fxRnd() * sp * 0.6, (fxRnd() - 0.5) * sp);
     if (dir) {
-      o.v.x += dir[0] * 2.4 * rnd();
-      o.v.z += dir[1] * 2.4 * rnd();
+      o.v.x += dir[0] * 2.4 * fxRnd();
+      o.v.z += dir[1] * 2.4 * fxRnd();
     }
-    o.life = 0.35 + rnd() * 0.35;
-    o.scale.setScalar(size * (0.6 + rnd()));
+    o.life = 0.35 + fxRnd() * 0.35;
+    o.scale.setScalar(size * (0.6 + fxRnd()));
   }
 }

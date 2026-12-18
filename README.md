@@ -105,17 +105,26 @@ Merging each knight's meshes would be the next big gain if more fighters are add
 
 ## Checking a change keeps the game identical
 
-The simulation is deterministic given `Math.random`, which is how the refactor was verified
-against the original single-file build. To compare two versions:
+Fights are deterministic once their random numbers are seeded. The fight and the effects draw
+from separate generators (`core/util.js`), so graphics, sound and particle changes never shift
+an AI decision, and a seeded fight can be compared across versions. To check a change:
 
-1. Make a copy of `index.html` (for example `__det.html`). At the top of its `<head>`, add a
-   `<script>` that replaces `Math.random` with a seeded generator (such as mulberry32 with seed 42),
-   sets `window.__hold = 1` and calls `localStorage.clear()`.
-2. Open it from `npm run dev`. In the console, for each of `knight`, `battle`, `pair` and
-   `champion`: set `tiltyard.T.foe`, call `tiltyard.newMatch()` and `tiltyard.setMode('play')`,
-   then call `tiltyard.advance(1/60)` a few thousand times. While it runs, hash every fighter's
-   `x`, `z`, `hp` and `st` (from `tiltyard.all`), and record `tiltyard.now`, `rounds` and `score`.
-3. Do the same on the old version. The hashes must match exactly. Delete the copy afterwards.
+1. Make a copy of `index.html` named `__det.html` (git ignores it). At the top of its
+   `<head>`, add `<script>window.__hold = 1; localStorage.clear()</script>`, which keeps the frame
+   loop stopped and the settings at their defaults.
+2. Open it from `npm run dev`. In the console, get the shared state with
+   `const { state } = await import('/src/core/state.js')`. Then for each of `knight`, `battle`,
+   `pair` and `champion`:
+   - set `tiltyard.T.foe`, call `tiltyard.seed(7)`, and reset `state.acc`, `state.freeze` and
+     `state.now` to 0 and `state.pend` to `[0, 0]`
+   - call `tiltyard.newMatch()` and `tiltyard.setMode('play')`, then `tiltyard.advance(1/60)` a few
+     thousand times
+   - while it runs, hash every fighter's `x`, `z`, `hp` and `st` (from `tiltyard.all`); record
+     `rounds` and `score` at the end
+3. Do the same on the old version. The hashes must match exactly, in any order of fights.
+
+If Vite has hot-reloaded a module, import the URL the page actually uses (with its `?t=` suffix,
+from `performance.getEntriesByType('resource')`); otherwise you get a second, separate copy.
 
 ### Notes for contributors
 

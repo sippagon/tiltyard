@@ -1,6 +1,6 @@
 import { state } from '../core/state.js';
 import { T } from '../core/settings.js';
-import { abs, hypot, rnd, sin, wrap } from '../core/util.js';
+import { abs, hypot, fxRnd, sin, wrap } from '../core/util.js';
 
 /* ---------- Sound, all synthesised ---------- */
 let ac, noise, master;
@@ -25,7 +25,7 @@ export function audio() {
     master.connect(ac.destination);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = rnd() * 2 - 1;
+    for (let i = 0; i < d.length; i++) d[i] = fxRnd() * 2 - 1;
   } catch (e) {
     ac = null;
   }
@@ -46,7 +46,7 @@ export function hiss(f0, f1, len, vol, q = 1, type = 'bandpass') {
   g.gain.linearRampToValueAtTime(vol, t + len * 0.3);
   g.gain.exponentialRampToValueAtTime(0.0001, t + len);
   s.connect(b).connect(g).connect(outp());
-  s.start(t, rnd() * 0.5);
+  s.start(t, fxRnd() * 0.5);
   s.stop(t + len);
 }
 export function tone(f, f1, len, vol, type = 'sine') {
@@ -65,7 +65,7 @@ export function tone(f, f1, len, vol, type = 'sine') {
   o.stop(t + len);
 }
 export const clang = (v) => {
-  const b = 820 + rnd() * 260;
+  const b = 820 + fxRnd() * 260;
   [1, 1.52, 2.37, 3.16, 4.4].forEach((m, i) =>
     tone(b * m, b * m * 0.985, 0.75 - i * 0.11, v / (i + 1.4), i ? 'sine' : 'triangle'),
   );

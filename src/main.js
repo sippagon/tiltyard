@@ -13,7 +13,7 @@ import { Fighter } from './combat/fighter.js';
 import { FOES } from './combat/foes.js';
 import { K, WEAPONS } from './combat/weapons.js';
 import { T } from './core/settings.js';
-import { $ } from './core/util.js';
+import { $, reseed } from './core/util.js';
 import { over, play } from './game/flow.js';
 import { advance, frame } from './game/loop.js';
 import { newMatch, newRound, simStep } from './game/match.js';
@@ -104,6 +104,8 @@ window.tiltyard = {
   setLesson(n) {
     state.lesson = n;
   },
+  /* make fights repeatable: seeds the fight and effects random numbers */
+  seed: reseed,
   get now() {
     return state.now;
   },
