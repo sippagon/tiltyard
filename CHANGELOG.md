@@ -4,6 +4,10 @@
 
 ### Changed
 
+- Slimmer knights: a torso that tapers from chest to waist, a rounded great helm, smaller
+  shoulder guards, thinner arms and legs, narrower shoulders and hips, and smooth shading on the
+  body (weapons stay faceted). Hit areas are unchanged, so fights play the same.
+
 - Smooth motion on any monitor: frames are drawn between fixed fight steps, and mouse look is
   applied every frame. Before, 144 Hz screens repeated one frame in six and 240 Hz half of them.
 - The mouse stays captured during a fight; if the browser refuses, the fight waits with a

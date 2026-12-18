@@ -24,12 +24,15 @@ export class Model {
       }
       return m;
     };
+    /* the body is smooth-shaded; weapons (in gear) stay faceted so their edges read crisply */
+    const smooth = { flatShading: false };
     const steel = mat('#b9bcc0', {
         metalness: 0.55,
         roughness: 0.42,
+        ...smooth,
       }),
-      dark = mat('#3a3230'),
-      cloth = mat(c1),
+      dark = mat('#3a3230', smooth),
+      cloth = mat(c1, smooth),
       add = (g, m, p = this.g) => {
         const o = new THREE.Mesh(g, m);
         o.castShadow = true;
@@ -48,6 +51,7 @@ export class Model {
               g.fillRect(x - 34, 36, 68, 18);
             }
           }),
+          ...smooth,
         }),
       ),
       bs = ghost(steel.clone()),
@@ -55,40 +59,67 @@ export class Model {
       bc = ghost(cloth.clone());
     this.torso = new THREE.Group();
     this.g.add(this.torso);
-    const T1 = add(new THREE.CylinderGeometry(0.25, 0.2, 0.56, 10), tab, this.torso);
-    T1.scale.z = 0.72;
-    T1.position.y = 0.3;
-    const sk = add(new THREE.CylinderGeometry(0.2, 0.3, 0.42, 10, 1, true), tab, this.torso);
+    /* torso: a turned profile, narrow at the waist and filling out to the chest, then rounding into
+       the shoulders. Points are [radius, height] from the hips up. */
+    const lathe = (pts, n = 16) =>
+      new THREE.LatheGeometry(
+        pts.map(([r, y]) => new THREE.Vector2(r, y)),
+        n,
+      );
+    const T1 = add(
+      lathe([
+        [0.15, 0.0],
+        [0.148, 0.1],
+        [0.168, 0.24],
+        [0.19, 0.38],
+        [0.185, 0.48],
+        [0.155, 0.56],
+        [0.09, 0.62],
+      ]),
+      tab,
+      this.torso,
+    );
+    T1.scale.z = 0.7;
+    const sk = add(new THREE.CylinderGeometry(0.155, 0.235, 0.4, 16, 1, true), tab, this.torso);
     sk.material.side = THREE.DoubleSide;
-    sk.scale.z = 0.8;
-    sk.position.y = -0.16;
-    const belt = add(new THREE.CylinderGeometry(0.215, 0.215, 0.07, 10), bd, this.torso);
-    belt.scale.z = 0.78;
+    sk.scale.z = 0.76;
+    sk.position.y = -0.17;
+    const belt = add(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 16), bd, this.torso);
+    belt.scale.z = 0.74;
     belt.position.y = 0.03;
     for (const s of [-1, 1]) {
-      const p = add(new THREE.SphereGeometry(0.125, 8, 6), bs, this.torso);
-      p.position.set(0.27 * s, 0.53, 0);
-      p.scale.y = 0.8;
+      const p = add(new THREE.SphereGeometry(0.088, 12, 8), bs, this.torso);
+      p.position.set(0.195 * s, 0.52, 0);
+      p.scale.set(1.05, 0.72, 1);
     }
-    add(new THREE.CylinderGeometry(0.1, 0.16, 0.12, 8), bs, this.torso).position.y = 0.62;
+    add(new THREE.CylinderGeometry(0.075, 0.11, 0.1, 12), bs, this.torso).position.y = 0.62;
     this.head = new THREE.Group();
     this.g.add(this.head);
     const bowman = f.w === 'bow',
       hm = bowman ? ghost(mat('#d3a07a')) : bs;
-    add(
-      new THREE.CylinderGeometry(0.12 + (bowman ? 0 : 0.015), bowman ? 0.11 : 0.145, 0.28, 9),
-      hm,
-      this.head,
-    );
-    const cap = add(
-      new THREE.ConeGeometry(bowman ? 0.17 : 0.137, bowman ? 0.24 : 0.1, 9),
-      bowman ? bc : bs,
-      this.head,
-    );
-    cap.position.y = 0.19;
+    if (bowman) {
+      add(new THREE.CylinderGeometry(0.12, 0.11, 0.28, 9), hm, this.head);
+      add(new THREE.ConeGeometry(0.17, 0.24, 9), bc, this.head).position.y = 0.19;
+    } else {
+      /* great helm: straight-sided, slightly waisted at the eyes, closing into a rounded crown */
+      const helm = add(
+        lathe([
+          [0.118, -0.14],
+          [0.124, -0.06],
+          [0.121, 0.03],
+          [0.124, 0.1],
+          [0.112, 0.16],
+          [0.08, 0.205],
+          [0.0, 0.225],
+        ]),
+        hm,
+        this.head,
+      );
+      helm.scale.z = 1.06;
+    }
     const slit = add(BOX(), bd, this.head);
-    slit.scale.set(0.21, 0.022, 0.05);
-    slit.position.set(0, 0.035, -0.125);
+    slit.scale.set(0.19, 0.02, 0.05);
+    slit.position.set(0, 0.035, -0.118);
     const nose = add(
       BOX(),
       ghost(
@@ -99,24 +130,25 @@ export class Model {
       this.head,
     );
     nose.scale.set(0.025, 0.24, 0.04);
-    nose.position.set(0, 0, -0.135);
+    nose.position.set(0, 0, -0.128);
     if (f.L && (f.L === FOES.champion || f.L === FOES.knight)) {
       const pl = add(new THREE.ConeGeometry(0.07, 0.34, 6), bc, this.head);
-      pl.position.set(0, 0.38, 0.05);
+      pl.position.set(0, 0.37, 0.04);
       pl.rotation.x = 0.3;
     }
-    const limb = (a, b, m) => add(new THREE.CylinderGeometry(a, b, 1, 8), m);
+    /* limbs: [top radius, bottom radius]; each is stretched between two joints every frame */
+    const limb = (a, b, m) => add(new THREE.CylinderGeometry(a, b, 1, 12), m);
     this.arm = [0, 1].map(() => [
-      limb(0.062, 0.075, cloth),
-      limb(0.05, 0.062, steel),
-      add(new THREE.IcosahedronGeometry(0.06, 1), steel),
+      limb(0.046, 0.056, cloth),
+      limb(0.038, 0.047, steel),
+      add(new THREE.IcosahedronGeometry(0.046, 2), steel),
     ]);
     this.leg = [0, 1].map((i) => {
       const m = own && !i ? [bc, bs, bd].map((x) => x.clone()) : [bc, bs, bd];
       if (own && !i) this.boot = m;
-      return [limb(0.075, 0.105, m[0]), limb(0.055, 0.078, m[1]), add(BOX(), m[2])];
+      return [limb(0.064, 0.088, m[0]), limb(0.048, 0.066, m[1]), add(BOX(), m[2])];
     });
-    this.leg.forEach((l) => l[2].scale.set(0.11, 0.1, 0.27));
+    this.leg.forEach((l) => l[2].scale.set(0.088, 0.085, 0.24));
     this.add = add;
     this.mt = {
       steel,
@@ -535,7 +567,7 @@ export class Model {
         A[0].visible = false;
         A[1].visible = !(ov && s < 0 && !W.one);
       }
-      const sh = this.own ? V(...f.world(0.2 * s, 1.33, -0.06, c * 0.5)) : loc(0.27 * s, 0.5, 0),
+      const sh = this.own ? V(...f.world(0.2 * s, 1.33, -0.06, c * 0.5)) : loc(0.2 * s, 0.5, 0),
         hand = this.hand(s, a, d, c, fa, P),
         e =
           this.own && !fa
@@ -583,7 +615,7 @@ export class Model {
         z = m(z, 0.2, 1.04);
         toe = 1.25 * c1 * (1 - b1);
       }
-      const hip = P(0.1 * s + hx, hipY - 0.02, hz - 0.03 * s * tw),
+      const hip = P(0.085 * s + hx, hipY - 0.02, hz - 0.03 * s * tw),
         ft = P(x, y, z),
         kn = this.joint(
           hip,
