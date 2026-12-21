@@ -4,6 +4,13 @@
 
 ### Changed
 
+- **A model for every weapon:** weapons that shared one shape at different sizes now each have
+  their own: a double-bitted battle axe, a broad horned Dane axe, a cleaver-bladed executioner's axe,
+  a francisca, a hatchet with a hammer poll and a plain woodsman's axe; a leaf-bladed short sword,
+  a knuckle-bowed cavalry sword, a greatsword with a ricasso and parrying lugs, a messer with its
+  nail, a rondel dagger and a knife; a spiked heavy mace, a crow's-beak warhammer, a pronged
+  two-handed hammer, a drum-headed maul and mallet, a studded war club; a winged spear and a pilum
+  javelin. Reach, hit areas and fights are unchanged.
 - **Four classes:** Knight, Footman, Vanguard and Archer, with Chivalry 2's health, pace, stamina
   and armour (Knights and Footmen take extra damage from chop and blunt weapons). Each class has
   its own weapon lists; choose the class on the Loadout screen. Opponents and both battle teams

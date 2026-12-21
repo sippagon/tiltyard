@@ -65,7 +65,7 @@ src/
     interp.js           smooth drawing between fixed fight steps at any refresh rate
     post.js             finishing pass: brush filter, ink outlines, grading, grain; quality levels
     paint.js            brush-painted textures: sky, ground, pavilion cloth, castle stone
-    arms.js             weapon models built from parts (blades, axe heads, maces, polearm heads)
+    arms.js             weapon models built from parts, one design per weapon
   ui/
     menu.js             menu screens, loadout and settings
     controls.js         key rebinding screen
