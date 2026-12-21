@@ -45,7 +45,7 @@ src/
     settings.js         player settings (T) and slider definitions, saved to localStorage
     state.js            shared mutable game state and the event queue (emit)
   combat/
-    weapons.js          weapon stats and timing constants
+    weapons.js          all 41 weapons: timings, damage, reach, motion style, balance levers
     foes.js             opponent difficulty profiles and modes
     poses.js            weapon poses and swing curves, hit zones
     fighter.js          Fighter: state machine, movement, attacks, blade tracing
@@ -64,6 +64,7 @@ src/
     interp.js           smooth drawing between fixed fight steps at any refresh rate
     post.js             finishing pass: brush filter, ink outlines, grading, grain; quality levels
     paint.js            brush-painted textures: sky, ground, pavilion cloth, castle stone
+    arms.js             weapon models built from parts (blades, axe heads, maces, polearm heads)
   ui/
     menu.js             menu screens, loadout and settings
     controls.js         key rebinding screen
@@ -89,6 +90,17 @@ src/
   later written into the page as HTML. Keep these checks when adding new saved values.
 - **`innerHTML` only with game constants.** Never pass player-controlled or stored text to it;
   use `textContent` instead.
+
+## Weapons
+
+All 40 Chivalry 2 melee weapons plus the throwing knife (an item until throwing is added) are in
+`combat/weapons.js`. Timings, damage, heavy bonus, special attacks, reach and throw damage come
+from the community data set ([chivalry2-weapons](https://github.com/Chiv2-Community/chivalry2-weapons),
+GPL-3.0: we use its numbers, not its files); motion style and balance levers come from a few
+archetypes modelled on our first five weapons. Any weapon can go in slot 1, one-handed ones in
+slot 2. Spears' slash is a low stab, as in Chivalry 2. See
+[docs/research/chivalry2-classes-weapons.md](docs/research/chivalry2-classes-weapons.md) for the
+research behind them, classes included.
 
 ## Graphics
 

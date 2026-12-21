@@ -154,6 +154,10 @@ export class Fighter {
   get turn() {
     return lerp(this.hd, this.dur, 0.42);
   }
+  /* a spear's slash is a low stab: it moves (winds up, turns, leans) like a stab */
+  get lowStab() {
+    return this.atk?.k === 'slash' && !this.atk.sp && !!this.W.y?.low;
+  }
   get dead() {
     return this.state === 'dead';
   }
@@ -345,7 +349,7 @@ export class Fighter {
   turnCap() {
     const s = this.state;
     return s === 'release'
-      ? (this.atk.sp ? 1.3 : this.atk.k === 'stab' ? 1.7 : 2.7) * T.turn
+      ? (this.atk.sp ? 1.3 : this.atk.k === 'stab' || this.lowStab ? 1.7 : 2.7) * T.turn
       : s === 'flinch'
         ? 5
         : s === 'kick' || s === 'jab'
@@ -363,7 +367,7 @@ export class Fighter {
     if ((bow && st === 'draw') || st === 'loose')
       this.pose = blend(this.from, BOWA, ease(min(1, this.t / 0.22)));
     else if (this.state === 'windup') {
-      const back = p.k === 'stab' ? 0.26 : this.W.cb[p.k === 'over' ? 1 : 0],
+      const back = p.k === 'stab' || this.lowStab ? 0.26 : this.W.cb[p.k === 'over' ? 1 : 0],
         h0 = p.heavy ? p.h0 : this.turn,
         f = this.from;
       if (this.t < this.turn) {
@@ -505,7 +509,7 @@ export class Fighter {
     const a = this.atk,
       s = this.state,
       q = this.dur ? clamp(this.t / this.dur, 0, 1) : 1,
-      k = a?.k,
+      k = this.lowStab ? 'stab' : a?.k,
       S = a?.s || 1,
       A = this.an;
     const sY = sin(this.yaw),

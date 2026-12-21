@@ -1,7 +1,7 @@
 import { state } from '../core/state.js';
 import { QUALITY } from '../render/post.js';
 import { FOES } from '../combat/foes.js';
-import { MAIN, SECOND, WEAPONS } from '../combat/weapons.js';
+import { CATS, MAIN, SECOND, WEAPONS } from '../combat/weapons.js';
 import { SLIDERS, T, VSL, save } from '../core/settings.js';
 import { $ } from '../core/util.js';
 import { play } from '../game/flow.js';
@@ -45,6 +45,23 @@ const radio = (id, name, list, val) => {
     .map(
       ([k, n, t]) =>
         `<label><input type="radio" name="${name}" value="${k}" id="${name}-${k}"${k === val ? ' checked' : ''}><span><b>${n}</b><span>${t}</span></span></label>`,
+    )
+    .join('');
+};
+/* weapons grouped by kind, each group under its own heading */
+const groups = (keys) =>
+  CATS.map(([c, name]) => [name, keys.filter((k) => WEAPONS[k].cat === c)]).filter(([, ks]) => ks.length);
+const weaponRadios = (id, name, keys, val) => {
+  $(id).innerHTML = groups(keys)
+    .map(
+      ([g, ks]) =>
+        `<b class="grp">${g}</b>` +
+        ks
+          .map(
+            (k) =>
+              `<label><input type="radio" name="${name}" value="${k}" id="${name}-${k}"${k === val ? ' checked' : ''}><span><b>${WEAPONS[k].n}</b><span>${WEAPONS[k].t}</span></span></label>`,
+          )
+          .join(''),
     )
     .join('');
 };
@@ -137,23 +154,18 @@ export function initMenu() {
     ['squire', 'knight', 'champion'].map((k) => [k, FOES[k].n, FOES[k].t]),
     T.lvl,
   );
-  radio(
-    'arms',
-    'arm',
-    MAIN.map((k) => [k, WEAPONS[k].n, WEAPONS[k].t]),
-    T.weapon,
-  );
-  radio(
-    'second',
-    'sec',
-    SECOND.map((k) => [k, WEAPONS[k].n, WEAPONS[k].t]),
-    T.second,
-  );
+  weaponRadios('arms', 'arm', MAIN, T.weapon);
+  weaponRadios('second', 'sec', SECOND, T.second);
   modeUI();
   $('ff').checked = T.ff;
   $('foew').innerHTML =
     '<option value="any">Any weapon</option>' +
-    MAIN.map((k) => `<option value="${k}">${WEAPONS[k].n}</option>`).join('');
+    groups(MAIN)
+      .map(
+        ([g, ks]) =>
+          `<optgroup label="${g}">${ks.map((k) => `<option value="${k}">${WEAPONS[k].n}</option>`).join('')}</optgroup>`,
+      )
+      .join('');
   if (!WEAPONS[T.foew] || !MAIN.includes(T.foew)) T.foew = 'any';
   $('foew').value = T.foew;
   $('modes').addEventListener('change', (e) => {
@@ -190,8 +202,7 @@ export function initMenu() {
     save();
     kitNote();
   });
-  $('nums').tBodies[0].innerHTML = [...MAIN, ...SECOND]
-    .map((k) => WEAPONS[k])
+  $('nums').tBodies[0].innerHTML = MAIN.map((k) => WEAPONS[k])
     .map(
       (w) =>
         `<tr><td>${w.n}</td>${w.slash

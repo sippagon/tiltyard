@@ -47,20 +47,24 @@ const covers = (d, p) => {
     l = dx * cy - dz * sy;
   return Math.atan2(abs(l), f) < d.W.box;
 };
-/* Initiative, as in Chivalry 2: whoever lands a clean hit keeps the initiative. The victim is stunned
-   long enough that the attacker's immediate combo, even their slowest attack, starts its swing before
-   the victim's fastest attack could, whatever the two weapons. The victim can still block it: the
-   stun ends at least a quarter of a second before that combo swings. Never shorter than the plain
-   flinch, and at most 1.1 s. */
 /* how long after a block you can riposte, and how far each turned-aside strike extends an
    auto-parry (Chivalry 2 wiki: about half a second to riposte) */
 export const RIPOSTE_WINDOW = 0.5;
 const AUTOPARRY_CHAIN = 0.3;
-const windups = (w) => [w.slash[0], w.over[0], w.stab[0]];
+/* Initiative, as in Chivalry 2: whoever lands a clean hit keeps the initiative. The victim is stunned
+   long enough that the attacker's immediate combo, even their slowest attack, connects before the
+   victim's fastest attack could. Each blow is judged by when it connects: its windup plus about 55%
+   of the swing for a slash or overhead, 35% for a stab (a spear's low stab counts as a stab). The
+   victim can still block it. Never shorter than the plain flinch and at most 1.1 s, so with the very
+   slowest weapons against the very fastest a quick answer can still win the exchange. */
+const STRIKE = { slash: 0.55, over: 0.55, stab: 0.35 };
+const contact = (w, k) => w[k][0] + w[k][1] * T.swing * (k === 'slash' && w.y?.low ? STRIKE.stab : STRIKE[k]);
 function stun(a, d, A) {
-  const base = (A.sp ? 0.8 : 0.44) + a.W.stag,
+  const kinds = ['slash', 'over', 'stab'],
+    base = (A.sp ? 0.8 : 0.44) + a.W.stag,
     left = a.state === 'release' ? max(0, a.dur - a.t) : 0,
-    need = left + max(...windups(a.W)) - min(...windups(d.W)) + 0.08;
+    need =
+      left + max(...kinds.map((k) => contact(a.W, k))) - min(...kinds.map((k) => contact(d.W, k))) + 0.08;
   return clamp(max(base, need), base, 1.1);
 }
 export function strike(a, d, zone, p, haft) {

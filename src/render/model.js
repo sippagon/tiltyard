@@ -6,6 +6,7 @@ import { blend } from '../combat/poses.js';
 import { T } from '../core/settings.js';
 import { PI, abs, clamp, cos, ease, hypot, lerp, max, min, sin, sqrt } from '../core/util.js';
 import { V, mat, tex } from './scene.js';
+import { buildArms } from './arms.js';
 
 /* A body drawn from points: limbs stretch between joints solved from the sword and the feet */
 const BOX = () => new THREE.BoxGeometry(1, 1, 1);
@@ -261,86 +262,10 @@ export class Model {
       const g = add(new THREE.CylinderGeometry(0.024, 0.024, 0.14, 7), dark, S);
       this.str = [0, 1].map(() => add(new THREE.CylinderGeometry(0.0016, 0.0016, 1, 3), edge));
       this.str.push(add(new THREE.CylinderGeometry(0.009, 0.009, 1, 5), wood));
-    } else if (w.head) {
-      /* war axe: ash haft, bearded head with a ground edge, langets down the haft, leather grip, back spike */
-      const hs = (this.hsteel ??= mat('#6d7277', {
-          metalness: 0.6,
-          roughness: 0.5,
-        })),
-        lth = (this.lth ??= mat('#4a2f22', {
-          roughness: 0.9,
-        })),
-        top = L - 0.13;
-      const h = add(new THREE.CylinderGeometry(0.017, 0.024, L + 0.42, 8), wood, S);
-      h.position.y = (L - 0.42) / 2;
-      const gp = add(new THREE.CylinderGeometry(0.027, 0.027, 0.34, 8), lth, S);
-      gp.position.y = -0.16;
-      for (const y of [-0.32, -0.21, -0.1, 0.01]) {
-        const rg = add(new THREE.CylinderGeometry(0.029, 0.029, 0.018, 8), dark, S);
-        rg.position.y = y;
-      }
-      const bt = add(new THREE.SphereGeometry(0.03, 8, 6), hs, S);
-      bt.position.y = -0.43;
-      bt.scale.y = 0.8;
-      const sk = add(new THREE.CylinderGeometry(0.03, 0.032, 0.15, 8), hs, S);
-      sk.position.y = top;
-      for (const z of [-0.024, 0.024]) {
-        const lg = add(BOX(), hs, S);
-        lg.scale.set(0.016, 0.26, 0.006);
-        lg.position.set(0, top - 0.18, z);
-      }
-      const sh = new THREE.Shape();
-      sh.moveTo(0.02, 0.06);
-      sh.lineTo(0.08, 0.055);
-      sh.quadraticCurveTo(0.13, 0.07, 0.2, 0.15);
-      sh.quadraticCurveTo(0.285, 0.0, 0.215, -0.25);
-      sh.quadraticCurveTo(0.12, -0.15, 0.075, -0.07);
-      sh.lineTo(0.02, -0.05);
-      sh.closePath();
-      const hd = add(
-        new THREE.ExtrudeGeometry(sh, {
-          depth: 0.016,
-          bevelEnabled: true,
-          bevelThickness: 0.005,
-          bevelSize: 0.005,
-          bevelSegments: 1,
-          curveSegments: 10,
-        }),
-        hs,
-        S,
-      );
-      hd.position.set(0, top, -0.008);
-      const eg = new THREE.Shape();
-      eg.moveTo(0.198, 0.152);
-      eg.quadraticCurveTo(0.297, 0, 0.214, -0.262);
-      eg.quadraticCurveTo(0.255, 0, 0.185, 0.125);
-      eg.closePath();
-      const ed = add(
-        new THREE.ExtrudeGeometry(eg, {
-          depth: 0.008,
-          bevelEnabled: false,
-          curveSegments: 10,
-        }),
-        edge,
-        S,
-      );
-      ed.position.set(0, top, -0.004);
-      const k = add(new THREE.ConeGeometry(0.024, 0.12, 4), hs, S);
-      k.rotation.z = PI / 2;
-      k.position.set(-0.085, top + 0.005, 0);
-      const cap = add(new THREE.ConeGeometry(0.026, 0.05, 8), hs, S);
-      cap.position.y = top + 0.1;
     } else {
-      const bl = add(new THREE.CylinderGeometry(0.008, w.one ? 0.038 : 0.034, L - 0.14, 4), edge, S);
-      bl.position.y = 0.14 + (L - 0.14) / 2;
-      bl.scale.z = 0.35;
-      const gd = add(BOX(), gold, S);
-      gd.scale.set(w.one ? 0.19 : 0.27, 0.035, 0.045);
-      gd.position.y = 0.12;
-      const gl = w.one ? 0.18 : 0.34,
-        gr = add(new THREE.CylinderGeometry(0.02, 0.022, gl, 6), dark, S);
-      gr.position.y = 0.11 - gl / 2;
-      add(new THREE.IcosahedronGeometry(0.042, 1), gold, S).position.y = 0.08 - gl;
+      const hs = (this.hsteel ??= mat('#6d7277', { metalness: 0.6, roughness: 0.5 })),
+        lth = (this.lth ??= mat('#4a2f22', { roughness: 0.9 }));
+      buildArms(w, S, add, { steel, dark, gold, edge, wood, hs, lth });
     }
     if (w.shield) {
       const sh = new THREE.Shape();
@@ -388,6 +313,13 @@ export class Model {
       .addScaledVector(h.normalize(), sqrt(max(0.0009, L * L - d * d)));
   }
   /* where each hand goes depends on the weapon */
+  /* where the off hand holds a two-handed weapon, along the blade from the sword hand: a
+     polearm's front hand far up the shaft, an axe's above the main hand, a sword's on the pommel */
+  offGrip() {
+    const W = this.f.W,
+      g = W.grip ?? (W.head ? 0.3 : -0.15);
+    return g === 0.3 && this.own ? lerp(-0.27, -0.12, this.f.an.vw) : g;
+  }
   hand(s, a, d, c, fa, P) {
     const f = this.f,
       W = f.W,
@@ -414,16 +346,11 @@ export class Model {
       return r
         .lerp(w(-0.26, 1.3, 0.12), c1)
         .lerp(w(-0.03, 1.5, 1.0), e1)
-        .lerp(
-          W.one
-            ? w(-0.27, 1.04, 0.24)
-            : a.clone().addScaledVector(d, W.head ? (this.own ? lerp(-0.27, -0.12, f.an.vw) : 0.3) : -0.15),
-          b1,
-        );
+        .lerp(W.one ? w(-0.27, 1.04, 0.24) : a.clone().addScaledVector(d, this.offGrip()), b1);
     }
     return W.one
       ? w(-0.27 - 0.02 * f.an.run, 1.04 + 0.06 * f.an.run, 0.24 + 0.22 * sin(f.walk) * f.an.run)
-      : a.clone().addScaledVector(d, W.head ? (this.own ? lerp(-0.27, -0.12, f.an.vw) : 0.3) : -0.15);
+      : a.clone().addScaledVector(d, this.offGrip());
   }
   draw(dt) {
     const f = this.f;
@@ -517,7 +444,7 @@ export class Model {
          blended in by A.vw); the real blade takes over as the swing is released. Every adjustment
          here is continuous, applied all the time and eased rather than switched on and off, so the
          sword never jumps when an attack starts or ends */
-      const K1 = f.atk?.k || f.fk?.[0] || 'slash',
+      const K1 = f.lowStab ? 'stab' : f.atk?.k || f.fk?.[0] || 'slash',
         S1 = f.atk?.s || 1,
         pl = A.pl,
         cc = c * 0.5,
@@ -582,7 +509,7 @@ export class Model {
        blade points along that reference the cross product vanishes, so fall back to another */
     const X = V(cy, 0, -sy);
     if (f.state === 'block') X.set(0, 1, 0);
-    const slashing = (f.state === 'release' || f.state === 'windup') && f.atk.k === 'slash';
+    const slashing = (f.state === 'release' || f.state === 'windup') && f.atk.k === 'slash' && !f.lowStab;
     const edge = V().crossVectors(d, slashing ? V(0, 1, 0) : X);
     if (edge.lengthSq() < 1e-6) edge.crossVectors(d, slashing ? X : V(0, 0, 1));
     edge.normalize();

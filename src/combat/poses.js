@@ -19,6 +19,17 @@ const CH = {
   stab: [0.34, 1.3, -0.36, -0.22, 0.32, 0.92],
 };
 export function swing(k, s, u, y = WEAPONS.long.y) {
+  /* spears: the slash input is a low stab, the stab path aimed at the legs */
+  if (k === 'slash' && y.low) {
+    const p = swing('stab', s, u, y);
+    p[1] -= 0.36;
+    p[4] -= 0.22;
+    const l = hypot(p[3], p[4], p[5]);
+    p[3] /= l;
+    p[4] /= l;
+    p[5] /= l;
+    return p;
+  }
   if (u < 0) {
     const a = swing(k, s, 0, y),
       c = CH[k],

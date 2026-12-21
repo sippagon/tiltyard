@@ -339,3 +339,10 @@ dd {
     grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr);
   }
 }
+
+.pick .grp {
+  grid-column: 1 / -1;
+  margin: 10px 0 0;
+  color: var(--gold);
+  font-weight: 800;
+}

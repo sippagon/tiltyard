@@ -4,6 +4,16 @@
 
 ### Changed
 
+- **All Chivalry 2 melee weapons:** 36 new ones (41 in all), from swords, axes, maces, hammers and
+  clubs to polearms, spears, daggers, tools and throwing weapons, each with the game's timings,
+  damage, special attack, reach and throw damage, a model built from parts, two-handed and
+  polearm grips, and a hitting head (blows from the haft are weaker). Spears' slash is a low stab.
+  Loadout lists are grouped by kind; any weapon in slot 1, one-handed ones in slot 2. The throwing
+  knife is in the data but waits for throwing. Research notes in docs/research.
+- Initiative stun now judges when blows connect, not just when they start, so it holds across the
+  new weapons' range (141 of 144 tested pairings; the slowest two-handed swords can still be beaten
+  to the punch by the quickest answers).
+
 - Animation polish (drawing only; seeded fights are unchanged):
   - **First-person sword no longer pops** when an attack starts or ends: the eye-avoiding clamps
     are applied continuously and eased instead of switching on and off. Heavy starts, combo
