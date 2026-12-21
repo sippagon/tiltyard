@@ -4,6 +4,11 @@
 
 ### Changed
 
+- **Four classes:** Knight, Footman, Vanguard and Archer, with Chivalry 2's health, pace, stamina
+  and armour (Knights and Footmen take extra damage from chop and blunt weapons). Each class has
+  its own weapon lists; choose the class on the Loadout screen. Opponents and both battle teams
+  get classes too. Archers fight with javelins, throwing axes and sidearms until bows are added.
+
 - **All Chivalry 2 melee weapons:** 36 new ones (41 in all), from swords, axes, maces, hammers and
   clubs to polearms, spears, daggers, tools and throwing weapons, each with the game's timings,
   damage, special attack, reach and throw damage, a model built from parts, two-handed and

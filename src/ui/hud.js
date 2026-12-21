@@ -23,7 +23,7 @@ export function hudBuild() {
       .join('');
   bars = [...$('them').querySelectorAll('.foe')].map((d, i) => {
     if (!war)
-      d.firstChild.textContent = `${state.fighters[i + 1].name}, ${state.fighters[i + 1].W.n.toLowerCase()}`;
+      d.firstChild.textContent = `${state.fighters[i + 1].name} · ${state.fighters[i + 1].C.n} · ${state.fighters[i + 1].W.n}`;
     return d;
   });
   drawLesson();
@@ -43,7 +43,7 @@ const PH = {
 export function hud() {
   const b = $('me').querySelectorAll('i');
   b[0].style.width = max(0, (state.me.hp / state.me.maxHp) * 100) + '%';
-  b[1].style.width = state.me.st + '%';
+  b[1].style.width = (state.me.st / state.me.maxSt) * 100 + '%';
   const war = FOES[T.foe].battle;
   let aim = null;
   if (war) {
@@ -61,7 +61,7 @@ export function hud() {
         }
       }
     bars[0].style.visibility = aim ? 'visible' : 'hidden';
-    if (aim) bars[0].firstChild.textContent = `${aim.name}, ${aim.W.n.toLowerCase()}`;
+    if (aim) bars[0].firstChild.textContent = `${aim.name} · ${aim.C.n} · ${aim.W.n}`;
   }
   $('score').textContent =
     `${state.me.W.n}. ` +
@@ -77,7 +77,7 @@ export function hud() {
     if (!f) return;
     const x = d.querySelectorAll('i');
     x[0].style.width = max(0, (f.hp / f.maxHp) * 100) + '%';
-    x[1].style.width = f.st + '%';
+    x[1].style.width = (f.st / f.maxSt) * 100 + '%';
   });
   const p = PH[state.me.state],
     P = $('phase'),

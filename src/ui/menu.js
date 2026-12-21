@@ -2,6 +2,7 @@ import { state } from '../core/state.js';
 import { QUALITY } from '../render/post.js';
 import { FOES } from '../combat/foes.js';
 import { CATS, MAIN, SECOND, WEAPONS } from '../combat/weapons.js';
+import { CLASSES, CLASS_KEYS } from '../combat/classes.js';
 import { SLIDERS, T, VSL, save } from '../core/settings.js';
 import { $ } from '../core/util.js';
 import { play } from '../game/flow.js';
@@ -26,10 +27,11 @@ export function show(n, root) {
   $('menu').scrollTop = 0;
   if (n === 'main')
     $('record').textContent = T.wins + T.losses ? `Matches won ${T.wins}, lost ${T.losses}` : '';
-  $('kitname').textContent = `${WEAPONS[T.weapon].n} and ${WEAPONS[T.second].n.toLowerCase()}`;
+  $('kitname').textContent =
+    `${CLASSES[T.cls].n}: ${WEAPONS[T.weapon].n.toLowerCase()} and ${WEAPONS[T.second].n.toLowerCase()}`;
   if (n === 'play')
     $('kitnote').textContent =
-      `You carry the ${WEAPONS[T.weapon].n.toLowerCase()} and a ${WEAPONS[T.second].n.toLowerCase()}.`;
+      `You fight as a ${CLASSES[T.cls].n.toLowerCase()}, with the ${WEAPONS[T.weapon].n.toLowerCase()} and a ${WEAPONS[T.second].n.toLowerCase()}.`;
   if (n === 'controls') drawBinds();
   if (n === 'settings') syncView();
   const f = $('menu').querySelector(`section[data-s="${n}"] h1`);
@@ -64,6 +66,30 @@ const weaponRadios = (id, name, keys, val) => {
           .join(''),
     )
     .join('');
+};
+/* the class picker, and keeping the loadout to weapons the class can carry */
+const classRadios = () =>
+  radio(
+    'classes',
+    'cls',
+    CLASS_KEYS.map((k) => {
+      const C = CLASSES[k];
+      return [
+        k,
+        C.n,
+        `${C.t}. ${C.hp} health, ${C.stamina} stamina, ${C.speed < 100 ? 'slow' : C.speed > 100 ? 'fast' : 'medium pace'}`,
+      ];
+    }),
+    T.cls,
+  );
+const fitLoadout = () => {
+  const C = CLASSES[T.cls];
+  if (!C.main.includes(T.weapon)) T.weapon = C.def[0];
+  if (!C.side.includes(T.second)) T.second = C.def[1];
+};
+const loadoutLists = () => {
+  weaponRadios('arms', 'arm', CLASSES[T.cls].main, T.weapon);
+  weaponRadios('second', 'sec', CLASSES[T.cls].side, T.second);
 };
 const modeUI = () => {
   const m = modeOf();
@@ -142,8 +168,11 @@ export function initMenu() {
   });
   if (!Object.hasOwn(FOES, T.foe)) T.foe = 'battle';
   if (!['squire', 'knight', 'champion'].includes(T.lvl)) T.lvl = 'knight';
+  if (!CLASS_KEYS.includes(T.cls)) T.cls = 'knight';
   if (!MAIN.includes(T.weapon)) T.weapon = 'long';
   if (!SECOND.includes(T.second)) T.second = 'short';
+  fitLoadout();
+  classRadios();
   if (!['fp', 'tp'].includes(T.view)) T.view = 'fp';
   if (!QUALITY.some(([k]) => k === T.gfx)) T.gfx = 'auto';
   radio('gfx', 'gfx', QUALITY, T.gfx);
@@ -154,8 +183,7 @@ export function initMenu() {
     ['squire', 'knight', 'champion'].map((k) => [k, FOES[k].n, FOES[k].t]),
     T.lvl,
   );
-  weaponRadios('arms', 'arm', MAIN, T.weapon);
-  weaponRadios('second', 'sec', SECOND, T.second);
+  loadoutLists();
   modeUI();
   $('ff').checked = T.ff;
   $('foew').innerHTML =
@@ -188,6 +216,15 @@ export function initMenu() {
   $('ff').addEventListener('change', (e) => {
     T.ff = e.target.checked;
     save();
+  });
+  $('classes').addEventListener('change', (e) => {
+    T.cls = e.target.value;
+    fitLoadout();
+    loadoutLists();
+    state.pvWant = T.weapon;
+    save();
+    kitNote();
+    backdrop();
   });
   $('arms').addEventListener('change', (e) => {
     T.weapon = e.target.value;

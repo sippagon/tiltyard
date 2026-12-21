@@ -46,6 +46,7 @@ src/
     state.js            shared mutable game state and the event queue (emit)
   combat/
     weapons.js          all 41 weapons: timings, damage, reach, motion style, balance levers
+    classes.js          the four classes: health, pace, stamina, armour, weapon lists
     foes.js             opponent difficulty profiles and modes
     poses.js            weapon poses and swing curves, hit zones
     fighter.js          Fighter: state machine, movement, attacks, blade tracing
@@ -90,6 +91,16 @@ src/
   later written into the page as HTML. Keep these checks when adding new saved values.
 - **`innerHTML` only with game constants.** Never pass player-controlled or stored text to it;
   use `textContent` instead.
+
+## Classes
+
+Knight, Footman, Vanguard and Archer, with Chivalry 2's health (175 / 150 / 130 / 90), pace
+(80 / 100 / 120 / 100) and stamina (80 / 80 / 100 / 60). Knights take +25% damage from chop
+weapons and +50% from blunt ones, Footmen +17.5% and +35%; cuts are never increased. Each class
+carries the weapons of its three Chivalry 2 subclasses; Archers use javelins, throwing axes and
+sidearms until bows are added. Pick the class on the Loadout screen. Duel opponents get a class
+(random with "Any weapon"), scaled in health by their level, and both battle teams field all four.
+Class abilities (Leaping Strike, Sprint Charge, Tackle) and class looks are not in yet.
 
 ## Weapons
 

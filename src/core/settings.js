@@ -26,6 +26,7 @@ export const T = {
   second: 'short',
   foe: 'battle',
   weapon: 'long',
+  cls: 'knight',
   foew: 'any',
   ff: false,
   wins: 0,

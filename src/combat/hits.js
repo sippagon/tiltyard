@@ -1,5 +1,6 @@
 import { state } from '../core/state.js';
 import { flow } from './poses.js';
+import { armour } from './classes.js';
 import { T } from '../core/settings.js';
 import { emit } from '../core/state.js';
 import { abs, clamp, cos, hypot, max, min, sin, wrap } from '../core/util.js';
@@ -159,6 +160,7 @@ export function strike(a, d, zone, p, haft) {
     (a.stat(A)[3] + (A.heavy ? a.W.hv : 0)) *
     (A.run ? 1.25 : 1) *
     (zone === 'head' ? (A.sp ? 1.15 : A.k === 'over' ? 1.35 : 1.5) : zone === 'legs' ? 0.8 : 1) *
+    armour(d.cls, a.W.dt) * // class armour against chop and blunt
     T.dmg *
     (haft ? 0.45 : 1) *
     (ally ? 0.5 : 1);

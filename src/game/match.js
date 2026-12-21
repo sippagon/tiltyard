@@ -3,7 +3,8 @@ import { state } from '../core/state.js';
 import { Brain } from '../ai/brain.js';
 import { Fighter } from '../combat/fighter.js';
 import { FOES } from '../combat/foes.js';
-import { GOAL, MAIN, WEAPONS } from '../combat/weapons.js';
+import { GOAL, HP, WEAPONS } from '../combat/weapons.js';
+import { CLASSES, CLASS_KEYS, classFor } from '../combat/classes.js';
 import { T, save } from '../core/settings.js';
 import { $, PI, clamp, hypot, max, rnd } from '../core/util.js';
 import { over } from './flow.js';
@@ -45,7 +46,20 @@ export function newRound() {
     if (state.scene) yard();
   }
   if (L.battle) {
-    const gear = ['long', 'axe', 'shield', 'long'],
+    /* each side fields every class: [class, weapon] for the three allies after you, and the five foes */
+    const gear = [
+        ['knight', 'long'],
+        ['footman', 'halberd'],
+        ['vanguard', 'greatsword'],
+        ['archer', 'javelin'],
+      ],
+      foes = [
+        ['knight', 'axe'],
+        ['footman', 'shield'],
+        ['vanguard', 'daneaxe'],
+        ['knight', 'long'],
+        ['archer', 'throwaxe'],
+      ],
       A = ['Aldric', 'Bram', 'Cedric', 'Doran'],
       B = ['Edric', 'Fulk', 'Gareth', 'Hugh', 'Ivo'];
     const [x, z, yaw] = spot(0, 2);
@@ -56,14 +70,13 @@ export function newRound() {
       team: 0,
       w: T.weapon,
       slots: [T.weapon, T.second],
+      cls: T.cls,
       name: 'You',
     });
     state.fighters.push(state.me);
     A.forEach((name, i) => add(name, 0, i < 2 ? i : i + 1, gear[i], i % 2 ? 'squire' : 'knight'));
-    B.forEach((name, i) =>
-      add(name, 1, i, ['long', 'shield', 'axe', 'long', 'shield'][i], i % 2 ? 'squire' : 'knight'),
-    );
-    function add(name, team, i, w, lv) {
+    B.forEach((name, i) => add(name, 1, i, foes[i], i % 2 ? 'squire' : 'knight'));
+    function add(name, team, i, [cls, w], lv) {
       const [x, z, yaw] = spot(team, i),
         f = new Fighter({
           x,
@@ -71,6 +84,7 @@ export function newRound() {
           yaw,
           team,
           w,
+          cls,
           name,
           slot: i,
           home: w,
@@ -94,19 +108,30 @@ export function newRound() {
       team: 0,
       w: T.weapon,
       slots: [T.weapon, T.second],
+      cls: T.cls,
       name: 'You',
     });
     state.fighters.push(state.me);
     for (let i = 0; i < (L.two ? 2 : 1); i++) {
-      const w = L.practice ? 'long' : T.foew === 'any' ? MAIN[(rnd() * MAIN.length) | 0] : T.foew,
+      /* the opponent's class: random with any weapon (then a weapon of that class), else the class
+         that carries the chosen weapon. Its level scales the class's health */
+      const cls = L.practice
+          ? 'knight'
+          : T.foew === 'any'
+            ? CLASS_KEYS[(rnd() * CLASS_KEYS.length) | 0]
+            : classFor(T.foew),
+        list = CLASSES[cls].main,
+        w = L.practice ? 'long' : T.foew === 'any' ? list[(rnd() * list.length) | 0] : T.foew,
+        hp = Math.round((CLASSES[cls].hp * L.hp) / HP),
         f = new Fighter({
           x: L.two ? (i ? 1.5 : -1.5) : 0,
           z: -3 - (WEAPONS[w].len - 1.16),
           yaw: PI,
           team: 1,
           w,
-          hp: L.hp,
-          maxHp: L.hp,
+          cls,
+          hp,
+          maxHp: hp,
           name: L.n.replace('Two squires', i ? 'Second squire' : 'First squire'),
           L,
         });
@@ -135,6 +160,12 @@ export function simStep(dt) {
     for (const f of state.fighters)
       if (f.dead && !ended && state.now > f.back) {
         const [x, z, yaw] = spot(f.team, f === state.me ? 2 : f.slot);
+        /* your loadout, class included, applies when you next spawn */
+        if (f === state.me) {
+          f.cls = T.cls;
+          f.maxHp = CLASSES[T.cls].hp;
+          f.maxSt = CLASSES[T.cls].stamina;
+        }
         f.respawn(x, z, yaw, f === state.me ? [T.weapon, T.second] : [f.home, 'short']);
         if (f === state.me) {
           state.pend = [0, 0];

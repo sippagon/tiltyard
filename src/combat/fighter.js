@@ -17,6 +17,7 @@ import {
   zoneAt,
 } from './poses.js';
 import { BANDAGE, DRAW, HEAL, HEALT, HOLD, HP, WEAPONS } from './weapons.js';
+import { CLASSES } from './classes.js';
 import { T } from '../core/settings.js';
 import { emit } from '../core/state.js';
 import { PI, abs, clamp, cos, ease, hypot, lerp, max, min, rnd, sin, wrap } from '../core/util.js';
@@ -90,7 +91,17 @@ export class Fighter {
       o,
     );
     if (!this.slots) this.slots = [this.w, 'short'];
+    /* the class sets health, the top of the stamina bar and pace; a fighter given its own health
+       (a duel opponent's level) keeps it */
+    this.cls ??= 'knight';
+    const C = CLASSES[this.cls];
+    this.maxSt = C.stamina;
+    if (o.st === undefined) this.st = this.maxSt;
+    if (o.hp === undefined) this.hp = this.maxHp = C.hp;
     this.poseNow();
+  }
+  get C() {
+    return CLASSES[this.cls];
   }
   get W() {
     return WEAPONS[this.w];
@@ -128,7 +139,7 @@ export class Fighter {
       vz: 0,
       pitch: 0,
       hp: this.maxHp,
-      st: 100,
+      st: this.maxSt,
       state: 'idle',
       t: 0,
       dur: 0,
@@ -772,7 +783,7 @@ export class Fighter {
     }
     const s = this.state;
     if (s === 'block') this.spend(3.5 * dt);
-    else if (this.rest <= 0) this.st = min(100, this.st + (s === 'idle' ? 20 : 9) * dt);
+    else if (this.rest <= 0) this.st = min(this.maxSt, this.st + (s === 'idle' ? 20 : 9) * dt);
     if (s === 'windup') {
       const a = this.atk;
       if (
@@ -880,11 +891,11 @@ export class Fighter {
           jab: 0.7,
           draw: 0.5,
         }[this.state] ?? 1;
-      v *= (1 - 0.45 * this.crouch) * this.W.mv;
+      v *= (1 - 0.45 * this.crouch) * this.W.mv * (this.C.speed / 100);
       let MX = mx,
         MZ = mz;
       if (this.atk?.run && (this.state === 'windup' || this.state === 'release')) {
-        v = 4.6 * this.W.mv;
+        v = 4.6 * this.W.mv * (this.C.speed / 100);
         MX = 0;
         MZ = 1;
       }
@@ -1041,7 +1052,7 @@ export class Fighter {
   }
   guardBreak() {
     this.opened(1.2);
-    this.st = 45;
+    this.st = min(45, this.maxSt);
     emit('break', {
       f: this,
     });
