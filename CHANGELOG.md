@@ -4,6 +4,18 @@
 
 ### Changed
 
+- Animation polish (drawing only; seeded fights are unchanged):
+  - **First-person sword no longer pops** when an attack starts or ends: the eye-avoiding clamps
+    are applied continuously and eased instead of switching on and off. Heavy starts, combo
+    overheads and riposte starts measured smooth (no frame jumps).
+  - **Readable windups:** the overhead raises the blade above the helm instead of hiding it
+    behind, and the stab draws back low with the blade angled across the body instead of pointing
+    straight at the viewer.
+  - **Parry recoil:** a blocked or countered blow knocks the defender's guard back and rocks the
+    torso, settling within about a quarter of a second.
+  - **Out of breath:** below 25 stamina a knight hunches forward and pants (Chivalry 2's cue for a
+    tired opponent); in first person your view sways with your breathing.
+
 - Ripostes and counters, closer to Chivalry 2:
   - **Ripostes can be feinted** into another attack; the feint keeps the riposte's auto-parry.
   - **Auto-parry chains:** each blow a riposte or counter turns aside keeps its auto-parry up for

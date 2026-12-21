@@ -54,6 +54,15 @@ function killed(e) {
   while ($('kills').children.length > 5) $('kills').firstChild.remove();
   setTimeout(() => d.remove(), 6000);
 }
+/* a blocked blow knocks the defender's guard back along the line of the blow; the drawing plays
+   it out (Model.draw). Purely visual: nothing in the fight reads it */
+function jolt(f, by, amp) {
+  if (!f || !by) return;
+  const dx = f.x - by.x,
+    dz = f.z - by.z,
+    l = hypot(dx, dz) || 1;
+  for (const m of state.models) if (m.f === f) m.jolt = { t: state.now, x: dx / l, z: dz / l, amp };
+}
 export function react() {
   for (const e of state.events) {
     const mine = e.f === state.me,
@@ -104,6 +113,7 @@ export function react() {
       }
     }
     if (e.type === 'parry') {
+      jolt(e.f, e.d, e.sp ? 1.4 : 1);
       clang(0.3);
       burst(e.p, 20, '#ffe9a8', 5, 0.8);
       fz(0.055);
@@ -112,6 +122,7 @@ export function react() {
       else if (onme) icon('foe', 'They blocked');
     }
     if (e.type === 'counter') {
+      jolt(e.f, e.d, 0.6);
       clang(0.42);
       burst(e.p, 34, '#fff2c4', 7, 1);
       fz(0.11);

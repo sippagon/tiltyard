@@ -455,6 +455,15 @@ export class Model {
       Hz = ha ? -(ha.x * sy + ha.z * cy) * H : 0,
       Hx = ha ? (ha.x * cy - ha.z * sy) * H : 0,
       zn = ha?.zone;
+    /* parry recoil J: snaps in over 30 ms, then settles. Exhaustion E eases in as stamina drops
+       below 25: a forward hunch, lower hips and visible panting (Chivalry 2's out-of-stamina cue).
+       Both are drawn only, so they never move a hitbox */
+    const jo = this.jolt,
+      jt = jo ? state.now - jo.t : 9,
+      J = jo && !fa ? jo.amp * min(1, jt / 0.03) * Math.exp(-max(0, jt - 0.03) * 9) : 0;
+    this.tired = lerp(this.tired || 0, f.dead ? 0 : clamp((25 - f.st) / 20, 0, 1), 1 - Math.exp(-4 * dt));
+    const E = this.tired,
+      pant = sin(state.now * 7 + f.seed) * E;
     const tw = A.tw + sin(f.walk) * (0.07 + 0.2 * A.run) * min(1, hypot(f.vx, f.vz) / 2.6) * (f.dead ? 0 : 1),
       gait = min(1, hypot(f.vx, f.vz) / 2.6) * (f.dead || f.state === 'dodge' ? 0 : 1),
       sw = sin(f.walk),
@@ -463,11 +472,16 @@ export class Model {
         0.32 * c -
         A.dip +
         (abs(cos(f.walk)) - 0.6) * (0.035 + 0.035 * A.run) * gait -
-        (zn === 'legs' ? 0.2 * H : 0.04 * H),
+        (zn === 'legs' ? 0.2 * H : 0.04 * H) -
+        0.05 * E -
+        0.012 * pant,
       hz = A.hz + Hz * 0.1,
       hx = Hx * 0.1,
       lean =
         A.ln +
+        0.22 * E +
+        0.03 * pant -
+        0.12 * J +
         c * 0.3 +
         Hz * (zn === 'head' ? 0.25 : 0.4) +
         (zn === 'body' && ha.k !== 'slash' ? 0.35 * H : 0) +
@@ -498,37 +512,53 @@ export class Model {
     let a = V(...f.blade[0]),
       b = V(...f.blade[1]);
     if (A.vw <= 0.06) this.gv = null;
-    if (this.own && (A.vw > 0.01 || f.state === 'release' || f.state === 'recovery') && !W.bow && !fa) {
-      /* first person only: hold windups and feints where the player can see them; the real blade takes over as the swing is released */
+    if (this.own && !W.bow && !fa) {
+      /* first person only. Windups and feints are held where the player can see them (the pose g,
+         blended in by A.vw); the real blade takes over as the swing is released. Every adjustment
+         here is continuous, applied all the time and eased rather than switched on and off, so the
+         sword never jumps when an attack starts or ends */
       const K1 = f.atk?.k || f.fk?.[0] || 'slash',
         S1 = f.atk?.s || 1,
-        pl = A.pl;
-      let g;
-      if (K1 === 'over') g = [h[0] * 0.7 + 0.05, lerp(1.8, 2.12, pl), lerp(0.5, 0.3, pl), h[3], h[4], h[5]];
-      else if (K1 === 'stab')
-        g = [clamp(h[0], -0.36, 0.36), lerp(1.46, 1.4, pl), lerp(0.5, 0.1, pl), h[3], h[4], h[5]];
-      else
-        g = [
-          S1 * lerp(0.24, 0.46, pl),
-          lerp(1.42, 1.6, pl),
-          lerp(0.6, 0.46, pl),
-          h[3] * 0.8,
-          h[4] + 0.45 + 0.15 * pl,
-          h[5] * 0.4,
-        ];
-      if (this.gv && A.vw > 0.06) g = this.gv.map((v, i) => lerp(v, g[i], 1 - Math.exp(-17 * dt)));
-      this.gv = g.slice();
-      const l = hypot(g[3], g[4], g[5]);
-      g[3] /= l;
-      g[4] /= l;
-      g[5] /= l;
-      const m = blend(h, g, A.vw),
-        cc = c * 0.5;
-      if (f.state === 'release' && m[2] < 0.34 && m[1] > 1.4 && K1 !== 'stab') m[2] = 0.34;
+        pl = A.pl,
+        cc = c * 0.5,
+        e = 1 - Math.exp(-12 * dt);
+      let m = h.slice();
+      if (A.vw > 0.01) {
+        let g;
+        if (K1 === 'over') g = [h[0] * 0.7 + 0.05, lerp(1.8, 2.12, pl), lerp(0.5, 0.3, pl), h[3], h[4], h[5]];
+        else if (K1 === 'stab')
+          g = [clamp(h[0], -0.36, 0.36), lerp(1.46, 1.4, pl), lerp(0.5, 0.1, pl), h[3], h[4], h[5]];
+        else
+          g = [
+            S1 * lerp(0.24, 0.46, pl),
+            lerp(1.42, 1.6, pl),
+            lerp(0.6, 0.46, pl),
+            h[3] * 0.8,
+            h[4] + 0.45 + 0.15 * pl,
+            h[5] * 0.4,
+          ];
+        if (this.gv && A.vw > 0.06) g = this.gv.map((v, i) => lerp(v, g[i], 1 - Math.exp(-17 * dt)));
+        this.gv = g.slice();
+        const l = hypot(g[3], g[4], g[5]);
+        g[3] /= l;
+        g[4] /= l;
+        g[5] /= l;
+        m = blend(h, g, A.vw);
+      }
+      /* during a slash or overhead release, keep a raised hand at least 0.34 m out in front, fading
+         in with hand height and easing in and out with the release */
+      this.relW = lerp(this.relW ?? 0, f.state === 'release' && K1 !== 'stab' ? 1 : 0, e);
+      m[2] += max(0, 0.34 - m[2]) * this.relW * clamp((m[1] - 1.3) / 0.2, 0, 1);
+      /* keep the hand out of a sphere round the eye; it is larger while an overhead is raised */
+      this.r0 = lerp(
+        this.r0 ?? 0.6,
+        K1 === 'over' && (f.state === 'windup' || f.state === 'release') ? 0.7 : 0.6,
+        e,
+      );
       {
         const ey = 1.66 - 0.28 * f.crouch,
           q = hypot(m[0], m[1] - ey),
-          r0 = K1 === 'over' ? 0.7 : 0.6;
+          r0 = this.r0;
         if (hypot(q, m[2] - 0.07) < r0) m[2] = 0.07 + sqrt(max(0, r0 * r0 - q * q));
       }
       a = V(...f.world(m[0], m[1], m[2], cc));
@@ -539,6 +569,12 @@ export class Model {
       b = P(1.2, 0.75, 1);
       a.y = max(0.1, a.y);
       b.y = 0.05;
+    }
+    if (J > 0.001) {
+      /* the recoil pushes the hands back and up a little, the tip further */
+      const k = V(jo.x * 0.09 * J, 0.03 * J, jo.z * 0.09 * J);
+      a.add(k);
+      b.add(k.multiplyScalar(1.6));
     }
     const d = b.clone().sub(a).normalize();
     /* the sword's orientation: blade along d, edge across it. The edge comes from a reference

@@ -190,6 +190,10 @@ export function render(dt, t) {
       state.cam.position.x += dx * A.hz * 0.35;
       state.cam.position.z += dz * A.hz * 0.35;
       state.cam.position.y -= A.dip * 0.4;
+      /* out of breath: the view rises and falls with panting below 25 stamina */
+      const E = clamp((25 - state.me.st) / 20, 0, 1);
+      state.cam.position.y += sin(t * 7) * 0.012 * E;
+      state.cam.rotation.z += sin(t * 3.5) * 0.006 * E;
       if (H) {
         const c = cos(state.me.yaw),
           s2 = sin(state.me.yaw);

@@ -167,6 +167,9 @@ an AI decision, and a seeded fight can be compared across versions. To check a c
      `rounds` and `score` at the end
 3. Do the same on the old version. The hashes must match exactly, in any order of fights.
 
+Run the check on a fresh page load. Other scripts in the same session can leave settings changed
+(for example `tiltyard.T.foew`, which fixes the opponent's weapon), and that changes the fights.
+
 If Vite has hot-reloaded a module, import the URL the page actually uses (with its `?t=` suffix,
 from `performance.getEntriesByType('resource')`); otherwise you get a second, separate copy.
 

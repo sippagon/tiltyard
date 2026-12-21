@@ -9,10 +9,14 @@ export const UPR = [0.12, 1.3, 0.32, 0.08, 0.97, 0.2],
   BOWA = [-0.13, 1.5, 0.6, 0.2, 0.98, 0];
 /* Weapon pose for a swing at progress u: hand position then blade direction. x right, y up, z forward. */
 /* chambers: where each attack is loaded, high behind the shoulder. Windups travel guard -> chamber -> release start */
+/* Chambers are chosen to read clearly from the front, which is how an opponent sees them coming:
+   the slash cocked across the shoulder, the overhead raised with the blade standing above the helm
+   (not hidden behind it), the stab drawn back low with the blade angled up across the body (not
+   pointed straight at the viewer, where it foreshortens to a dot). Windups only; release is unchanged. */
 const CH = {
   slash: [0.27, 1.66, 0.0, 0.36, 0.74, -0.57],
-  over: [0.14, 1.98, -0.12, 0.2, 0.3, -0.93],
-  stab: [0.36, 1.4, -0.32, -0.08, 0.05, 1],
+  over: [0.2, 2.0, -0.08, 0.28, 0.62, -0.73],
+  stab: [0.34, 1.3, -0.36, -0.22, 0.32, 0.92],
 };
 export function swing(k, s, u, y = WEAPONS.long.y) {
   if (u < 0) {
