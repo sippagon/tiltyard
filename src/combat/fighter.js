@@ -1,4 +1,5 @@
 import { state } from '../core/state.js';
+import { blocked, confine } from '../game/world.js';
 import { FOES } from './foes.js';
 import { RIPOSTE_WINDOW, bearing, inBox, parry, strike } from './hits.js';
 import {
@@ -168,12 +169,11 @@ export class Fighter {
       l = 1.1 + rnd() * 0.8;
     let x = this.x + sin(a) * l,
       z = this.z + cos(a) * l;
-    const r = hypot(x, z),
-      m = state.ARENA - 0.4;
-    if (r > m) {
-      x *= m / r;
-      z *= m / r;
-    }
+    /* not through a wall, and on the ground you can walk on */
+    const at = { x, z };
+    if (blocked(this.x, this.z, x, z)) Object.assign(at, { x: this.x, z: this.z });
+    confine(at, 0.4);
+    ({ x, z } = at);
     const knife = this.w === 'throwknife';
     state.drops.push({
       f: this,
@@ -1161,11 +1161,7 @@ export class Fighter {
     }
     this.x += this.vx * dt;
     this.z += this.vz * dt;
-    const r = hypot(this.x, this.z);
-    if (r > state.ARENA) {
-      this.x *= state.ARENA / r;
-      this.z *= state.ARENA / r;
-    }
+    confine(this);
     const sp = hypot(this.vx, this.vz),
       w = this.walk;
     this.walk += (sp * (2.6 - 0.75 * this.an.run) + (sp < 0.5 ? min(this.an.turn, 6) * 0.9 : 0)) * dt;
@@ -1185,7 +1181,8 @@ export class Fighter {
         d.dead ||
         this.atk.hit.has(d) ||
         (d.team === this.team && !T.ff) ||
-        hypot(d.x - this.x, d.z - this.z) > 2.8
+        hypot(d.x - this.x, d.z - this.z) > 2.8 ||
+        blocked(this.x, this.z, d.x, d.z)
       )
         continue;
       const pr = parry(this, d);
@@ -1230,7 +1227,7 @@ export class Fighter {
         l = hypot(dx, dz) || 0.01,
         ux = dx / l,
         uz = dz / l;
-      if (l > (jab ? 1.5 : 1.8) || ux * fx + uz * fz < 0.75) continue;
+      if (l > (jab ? 1.5 : 1.8) || ux * fx + uz * fz < 0.75 || blocked(this.x, this.z, d.x, d.z)) continue;
       this.atk.hit.add(d);
       const p = [d.x - ux * 0.2, jab ? 1.4 : 1.05, d.z - uz * 0.2];
       /* two kicks or two jabs stop each other */

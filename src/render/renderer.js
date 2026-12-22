@@ -6,7 +6,8 @@ import { T } from '../core/settings.js';
 import { $, PI, abs, calm, clamp, cos, ease, hypot, lerp, max, min, fxRnd, sin } from '../core/util.js';
 import { Model, refit } from './model.js';
 import { drawGore } from './gore.js';
-import { mat } from './scene.js';
+import { followSun, mat } from './scene.js';
+import { reach } from '../game/world.js';
 import { drawDrops } from './drops.js';
 import { present, renderScale } from './post.js';
 
@@ -101,11 +102,14 @@ function preview(dt, t) {
     pv.next = 2.4;
   }
   const n0 = state.now,
-    A0 = state.ARENA;
+    A0 = state.ARENA,
+    m0 = state.map;
+  state.map = null;
   state.now += dt;
   state.ARENA = 1e4;
   f.step(dt);
   state.ARENA = A0;
+  state.map = m0;
   state.now = n0;
   state.events = state.events.filter((e) => e.f !== f && e.d !== f);
   f.x = PX;
@@ -151,8 +155,9 @@ function chase(dt, shake, fa) {
     const y = f.yaw + seat.a,
       d = lerp(T.camd, 3.4, fa),
       h = lerp(1.9, 1.75, fa);
-    state.cam.position.set(seat.x + sin(y) * d, h, seat.z + cos(y) * d);
-    state.cam.rotation.set(-Math.atan2(h - lerp(1.3, 0.3, fa), d), y, 0);
+    const near = reach(seat.x, seat.z, sin(y), cos(y), d);
+    state.cam.position.set(seat.x + sin(y) * near, h, seat.z + cos(y) * near);
+    state.cam.rotation.set(-Math.atan2(h - lerp(1.3, 0.3, fa), max(0.3, near)), y, 0);
     return;
   }
   seat.a = 0;
@@ -160,21 +165,19 @@ function chase(dt, shake, fa) {
     cy = cos(f.yaw),
     cp = cos(f.pitch),
     dir = [-sy * cp, sin(f.pitch), -cy * cp],
-    px = seat.x + cy * seat.side,
-    pz = seat.z - sy * seat.side,
+    /* a wall at your shoulder pushes the camera in behind you */
+    side = reach(seat.x, seat.z, cy, -sy, seat.side),
+    px = seat.x + cy * side,
+    pz = seat.z - sy * side,
     py = seat.y + 0.2;
   let want = T.camd + (calm ? 0 : 0.2 * f.an.run) - 0.4 * aim;
   /* down to the ground */
   if (dir[1] > 0) want = min(want, (py - 0.22) / dir[1]);
-  /* back to the fence */
-  const R = state.ARENA + 0.45,
-    b = px * dir[0] + pz * dir[2],
-    q = dir[0] ** 2 + dir[2] ** 2,
-    c = px * px + pz * pz - R * R;
-  if (c < 0 && q > 0.001) want = min(want, (b + Math.sqrt(b * b - q * c)) / q);
-  want = max(0.55, want);
-  /* in at once, back out gently */
-  seat.d = want < seat.d ? lerp(seat.d, want, k(22)) : lerp(seat.d, want, k(4));
+  /* back to the fence or a wall */
+  want = reach(px, pz, -dir[0], -dir[2], want);
+  if (!state.map) want = max(0.55, want);
+  /* in at once, back out gently. Never behind a wall, not even for a moment */
+  seat.d = want < seat.d ? (state.map ? want : lerp(seat.d, want, k(22))) : lerp(seat.d, want, k(4));
   const x = px - dir[0] * seat.d,
     y = max(0.2, py - dir[1] * seat.d),
     z = pz - dir[2] * seat.d,
@@ -288,5 +291,6 @@ export function render(dt, t) {
     if (tp) chase(dt, s, fa);
     else seat = null;
   }
+  followSun();
   present(state.scene, state.cam);
 }

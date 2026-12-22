@@ -1,6 +1,7 @@
 /* Shared mutable game state. Everything that more than one module reads and writes lives here. */
 export const state = {
-  ARENA: 10.6, // core/state
+  ARENA: 10.6, // core/state: radius of the round yard
+  map: null, // game/match: the map being fought over (game/maps), or null for the round yard
   arrows: [], // core/state
   thrown: [], // core/state: weapons in the air (combat/throw.js)
   kit: false, // ui/quickkit: the loadout panel is open over the fight

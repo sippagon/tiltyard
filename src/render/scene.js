@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { state } from '../core/state.js';
 import { $, PI, abs, cos, max, min, fxRnd, sin } from '../core/util.js';
+import { buildCastle } from './castle.js';
 import { paintGround, paintSky, paintStone, paintStripes } from './paint.js';
 
 /* ---------- Scene ---------- */
@@ -57,7 +58,7 @@ export function init3D() {
   state.cam.rotation.order = 'YXZ';
   state.scene.add(new THREE.HemisphereLight('#ffe9c9', '#5b5a35', 1.15));
   const sun = new THREE.DirectionalLight('#ffd08a', 3.1);
-  sun.position.set(-13, 15, 10);
+  sun.position.set(...SUN);
   sun.castShadow = true;
   const sc = sun.shadow.camera;
   sc.left = sc.bottom = -14;
@@ -66,7 +67,7 @@ export function init3D() {
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.02;
-  state.scene.add(sun);
+  state.scene.add(sun, sun.target);
   sunL = sun;
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(200, 24, 16),
@@ -115,7 +116,18 @@ export function init3D() {
     state.sparks.push(o);
   }
 }
-/* fence, crowd, tents and castle, sized to the arena */
+/* On a map too big for one sharp shadow image, the sun's shadows cover the ground round the camera.
+   Moving them in whole steps keeps their edges from crawling */
+const SUN = [-13, 15, 10];
+export function followSun() {
+  const m = state.map,
+    x = m ? Math.round(state.cam.position.x / 2) * 2 : 0,
+    z = m ? Math.round(state.cam.position.z / 2) * 2 : 0;
+  sunL.target.position.set(x, 0, z);
+  sunL.position.set(x + SUN[0], SUN[1], z + SUN[2]);
+}
+/* build the ground being fought over: the map's castle, or the round yard with its fence, crowd,
+   tents and distant castle, sized to the arena */
 export function yard() {
   if (yardG) {
     state.scene.remove(yardG);
@@ -130,11 +142,13 @@ export function yard() {
   yardG = new THREE.Group();
   state.scene.add(yardG);
   const Z = state.ARENA,
-    N = Math.round(Z * 4.15);
+    N = Math.round(Z * 4.15),
+    c = sunL.shadow.camera,
+    span = state.map ? 22 : Z + 3;
   groundM.scale.setScalar(Z / 10.6);
-  const c = sunL.shadow.camera;
-  c.left = c.bottom = -Z - 3;
-  c.right = c.top = Z + 3;
+  groundM.visible = !state.map;
+  c.left = c.bottom = -span;
+  c.right = c.top = span;
   c.updateProjectionMatrix();
   const M = new THREE.Matrix4(),
     Q = new THREE.Quaternion(),
@@ -150,6 +164,10 @@ export function yard() {
     };
   const put = (I, i, x, y, z, ry = 0, s = [1, 1, 1], rx = 0, rz = 0) =>
     I.setMatrixAt(i, M.compose(V(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), V(...s)));
+  if (state.map) {
+    state.crowd = buildCastle(yardG, inst, put);
+    return;
+  }
   const wood = mat('#7b5532');
   inst(
     new THREE.CylinderGeometry(0.07, 0.09, 1.25, 6),

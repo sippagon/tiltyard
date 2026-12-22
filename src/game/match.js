@@ -3,6 +3,7 @@ import { state } from '../core/state.js';
 import { Brain } from '../ai/brain.js';
 import { Fighter } from '../combat/fighter.js';
 import { FOES } from '../combat/foes.js';
+import { siegeMap } from './maps/siege.js';
 import { stepThrown } from '../combat/throw.js';
 import { GOAL, HP, WEAPONS } from '../combat/weapons.js';
 import { CLASSES, CLASS_KEYS, classFor } from '../combat/classes.js';
@@ -44,11 +45,12 @@ export function newRound() {
   ended = 0;
   state.freeze = 0;
   state.pend = [0, 0];
-  const R = L.battle ? 21 : 14;
-  if (R !== state.ARENA) {
-    state.ARENA = R;
-    if (state.scene) yard();
-  }
+  /* the ground: a map, or a round yard. Drawn again only when it is another one */
+  const R = L.battle ? 21 : 14,
+    was = state.map?.name ?? state.ARENA;
+  state.map = L.siege ? siegeMap() : null;
+  state.ARENA = R;
+  if (state.scene && was !== (state.map?.name ?? R)) yard();
   if (L.battle) {
     /* each side fields every class: [class, weapon] for the three allies after you, and the five foes */
     const gear = [

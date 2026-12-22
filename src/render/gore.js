@@ -3,6 +3,7 @@ import { state } from '../core/state.js';
 import { T } from '../core/settings.js';
 import { PI, cos, fxRnd, hypot, max, min, sin } from '../core/util.js';
 import { mat } from './scene.js';
+import { confine, outside } from '../game/world.js';
 
 /* Blood and severed parts. All of it is drawing: the fight never reads any of this, and it draws its
    random numbers from fxRnd, so fights play out the same with it on or off (T.gore: 'full', 'blood'
@@ -74,7 +75,7 @@ function setup() {
 }
 /* a mark on the ground; the oldest makes way when there are too many. `to` is a size to grow to */
 function stain(x, z, size, to = size) {
-  if (hypot(x, z) > state.ARENA + 0.6) return;
+  if (outside(x, z, 0.6)) return;
   const s = { x, z, size, to, a: fxRnd() * PI * 2, k: 0.7 + fxRnd() * 0.5 };
   if (stains.length < STAINS) stains.push(s);
   else {
@@ -166,11 +167,8 @@ export function drawGore(dt) {
       p.drip = 0;
       bleed([o.x, o.y, o.z], 1, 0.8);
     }
-    /* the fence keeps them in */
-    const l = hypot(o.x, o.z);
-    if (l > state.ARENA + 0.4) {
-      o.x *= (state.ARENA + 0.4) / l;
-      o.z *= (state.ARENA + 0.4) / l;
+    /* the fence and walls keep them in */
+    if (confine(o, -0.4)) {
       p.v.x *= -0.3;
       p.v.z *= -0.3;
     }

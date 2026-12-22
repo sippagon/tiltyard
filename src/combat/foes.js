@@ -9,6 +9,15 @@ export const FOES = {
     col: '#2b6cb0',
     col2: '#f2f2ee',
   },
+  siege: {
+    n: 'Castle siege',
+    t: '8 v 8 over three objectives, against the clock',
+    battle: 1,
+    siege: 1,
+    hp: HP,
+    col: '#2b6cb0',
+    col2: '#f2f2ee',
+  },
   practice: {
     n: 'Practice partner',
     t: 'Teaches one move at a time',

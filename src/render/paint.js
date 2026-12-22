@@ -219,3 +219,99 @@ export const paintStone = () =>
       g.globalAlpha = 1;
     }
   });
+
+/* the siege's ground, 44 by 120 metres: grass, a rutted road down the middle, the camp's trodden earth,
+   the courtyard's cobbles and the hall's flagstones with a carpet up to the throne. x and z are the
+   map's (game/maps/siege.js); the middle of the painting is z = 0.5 */
+export const paintLane = () => {
+  const W = 704,
+    H = 1920,
+    U = 16,
+    X = (x) => (x + 22) * U,
+    Y = (z) => (z + 59.5) * U;
+  const t = tex(W, H, (g) => {
+    const r = prng(31),
+      zone = (x0, x1, z0, z1, a, da) => (r) => [
+        X(x0 + r() * (x1 - x0)),
+        Y(z0 + r() * (z1 - z0)),
+        a + (r() - 0.5) * da,
+      ];
+    g.fillStyle = '#76813f';
+    g.fillRect(0, 0, W, H);
+    strokes(
+      g,
+      r,
+      6500,
+      ['#6a7639', '#818b46', '#5d6933', '#949a52', '#a5a35c'],
+      zone(-22, 22, -8, 60.5, -Math.PI / 2, 0.9),
+      [5, 14],
+      [2, 4],
+      [0.35, 0.8],
+    );
+    /* road and camp: the edge wanders */
+    const dirt = ['#c09460', '#a77c4a', '#cfa56d', '#94703f', '#b5895a'];
+    strokes(
+      g,
+      r,
+      5200,
+      dirt,
+      (r) => {
+        const z = -7 + r() * 66,
+          w = 5.2 + 1.2 * Math.sin(z * 0.23) + (z > 40 ? 4.5 : z < 0 ? 6 : 0);
+        return [X((r() + r() - 1) * w * 1.15), Y(z), Math.PI / 2 + (r() - 0.5) * 0.5];
+      },
+      [14, 40],
+      [5, 11],
+      [0.35, 0.7],
+    );
+    /* wheel ruts */
+    for (const x of [-1, 1])
+      strokes(
+        g,
+        r,
+        420,
+        ['#7d5d36', '#8c6a40'],
+        zone(x - 0.18, x + 0.18, -5, 58, Math.PI / 2, 0.12),
+        [16, 40],
+        [2, 5],
+        [0.2, 0.45],
+      );
+    /* courtyard cobbles */
+    g.fillStyle = '#9c8c70';
+    g.fillRect(0, Y(-36), W, Y(-6.5) - Y(-36));
+    strokes(
+      g,
+      r,
+      5200,
+      ['#a99a7d', '#8f8066', '#b7a98b', '#9d8f74', '#857658'],
+      zone(-16, 16, -36, -7, 0, 0.5),
+      [3, 8],
+      [6, 9],
+      [0.5, 0.85],
+    );
+    /* hall flagstones */
+    g.fillStyle = '#6f6558';
+    g.fillRect(0, 0, W, Y(-36));
+    for (let z = -57; z < -36; z += 1.5)
+      for (let x = -16; x < 16; x += 1.5) {
+        g.fillStyle = pickOf(r, ['#a49a89', '#978c7a', '#aea493', '#8d8372']);
+        g.fillRect(X(x) + 1, Y(z) + 1, 1.5 * U - 2, 1.5 * U - 2);
+      }
+    g.fillStyle = '#7c0f1f';
+    g.fillRect(X(-1.4), Y(-53), 2.8 * U, 17 * U);
+    g.fillStyle = '#c79a3b';
+    for (const x of [-1.3, 1.15]) g.fillRect(X(x), Y(-53), 0.15 * U, 17 * U);
+    strokes(
+      g,
+      r,
+      260,
+      ['#5e0a17', '#96202f'],
+      zone(-1, 0.9, -53, -37, Math.PI / 2, 0.3),
+      [10, 24],
+      [3, 6],
+      [0.15, 0.35],
+    );
+  });
+  t.anisotropy = 8;
+  return t;
+};

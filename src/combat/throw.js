@@ -1,5 +1,6 @@
 import { state, emit } from '../core/state.js';
 import { T } from '../core/settings.js';
+import { confine, stops } from '../game/world.js';
 import { PI, abs, cos, hypot, max, rnd, sin, wrap } from '../core/util.js';
 import { armour } from './classes.js';
 import { FOES } from './foes.js';
@@ -46,20 +47,19 @@ export function launch(f, slot) {
 }
 /* the weapon comes to rest. Edged and pointed ones stick where they strike the ground */
 function land(o, stick, x = o.x, z = o.z) {
-  const r = hypot(x, z),
-    m = state.ARENA - 0.4,
-    k = r > m ? m / r : 1,
+  const at = { x, z },
+    moved = confine(at, 0.4),
     v = hypot(o.vx, o.vy, o.vz) || 1;
   state.thrown = state.thrown.filter((q) => q !== o);
   Object.assign(o, {
     x0: o.x,
     y0: o.y,
     z0: o.z,
-    x: x * k,
-    z: z * k,
+    x: at.x,
+    z: at.z,
     yaw: rnd() * PI * 2,
     at: state.now - (stick ? 1 : 0),
-    stick: stick && k === 1 ? [o.vx / v, o.vy / v, o.vz / v] : null,
+    stick: stick && !moved ? [o.vx / v, o.vy / v, o.vz / v] : null,
     air: false,
   });
   state.drops.push(o);
@@ -173,9 +173,8 @@ export function stepThrown(dt) {
         land(o, stick);
         break;
       }
-      /* the fence, and nothing leaves the yard */
-      const r = hypot(o.x, o.z);
-      if ((r > state.ARENA + 0.6 && o.y < 1.2) || r > state.ARENA + 3) {
+      /* the fence or a wall, and nothing leaves the ground */
+      if (stops(o.x, o.y, o.z)) {
         emit('land', { f: o.f, p: [o.x, max(0.05, o.y), o.z], stick: false });
         land(o, false);
         break;
