@@ -1,6 +1,7 @@
 import { state } from '../core/state.js';
 import { flow } from './poses.js';
 import { armour } from './classes.js';
+import { FOES } from './foes.js';
 import { T } from '../core/settings.js';
 import { emit } from '../core/state.js';
 import { abs, clamp, cos, hypot, max, min, sin, wrap } from '../core/util.js';
@@ -124,21 +125,49 @@ export function strike(a, d, zone, p, haft) {
     });
     return;
   }
+  /* what the blow does to a body, before where it lands */
+  const blow =
+    (a.stat(A)[3] + (A.heavy ? a.W.hv : 0)) *
+    (A.run ? 1.25 : 1) *
+    armour(d.cls, a.W.dt) * // class armour against chop and blunt
+    T.dmg;
   if (guard) {
-    bounce();
     /* a riposte or counter turned this strike aside with its auto-parry: as in Chivalry 2 the
        auto-parry stays up a little longer each time, so attackers queuing in get chained away */
     /* that turn-aside is a perfect parry like a counter: no stamina, no push back. A held block
        pays a third of the blow (more for heavies and draining weapons) and is pushed back a little */
     const auto = d.state !== 'block';
-    if (auto) D.gt = max(D.gt, state.now + AUTOPARRY_CHAIN);
-    else {
+    if (auto) {
+      bounce();
+      D.gt = max(D.gt, state.now + AUTOPARRY_CHAIN);
+    } else {
       d.spend(((a.stat(A)[3] + (A.heavy ? a.W.hv : 0)) / 3) * (A.heavy ? 1.35 : 1) * a.W.drain * d.W.guard);
       const l = hypot(d.x - a.x, d.z - a.z) || 1;
       d.vx += ((d.x - a.x) / l) * 1.5;
       d.vz += ((d.z - a.z) / l) * 1.5;
+      /* no stamina left for the block: disarmed, as in Chivalry 2. Half the blow gets through and the
+         swing carries on, so the attacker keeps the initiative. Fists cannot be knocked away, and the
+         practice partner keeps its sword; those only have their guard broken */
+      if (d.st <= 0 && d.w !== 'fists' && !(FOES[T.foe].practice && d !== state.me)) {
+        const n = blow / 2,
+          w = d.W.n;
+        d.calm = 0;
+        d.struck(a, 'body', 1.2, A.k, A.s);
+        d.hp -= n;
+        d.disarm(a);
+        emit('disarm', {
+          f: a,
+          d,
+          p,
+          n: Math.round(n),
+          w,
+        });
+        if (d.hp <= 0) d.die(a);
+        return;
+      }
+      bounce();
     }
-    if (d.st <= 0) {
+    if (!auto && d.st <= 0) {
       d.guardBreak();
       emit('parry', {
         f: d,
@@ -157,11 +186,8 @@ export function strike(a, d, zone, p, haft) {
     return;
   }
   let n =
-    (a.stat(A)[3] + (A.heavy ? a.W.hv : 0)) *
-    (A.run ? 1.25 : 1) *
+    blow *
     (zone === 'head' ? (A.sp ? 1.15 : A.k === 'over' ? 1.35 : 1.5) : zone === 'legs' ? 0.8 : 1) *
-    armour(d.cls, a.W.dt) * // class armour against chop and blunt
-    T.dmg *
     (haft ? 0.45 : 1) *
     (ally ? 0.5 : 1);
   d.calm = 0;

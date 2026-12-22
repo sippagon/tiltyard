@@ -326,7 +326,29 @@ export class Brain {
     f.mx = this.turn * (dist < 4 ? 0.6 : 0.1);
     f.sprint = dist > 4.5 || (this.chg && dist > 2.2);
     if (L.practice) f.mx = 0;
+    this.fetch(dist, o);
     this.spread();
+  }
+  /* disarmed: go back for the main weapon when there is room, and pick it up when nobody is swinging */
+  fetch(dist, o) {
+    const f = this.f;
+    if (!f.lost[0] || this.L.practice || f.state === 'windup' || f.state === 'release' || f.wantBlock) return;
+    const d = state.drops.find((x) => x.f === f && x.slot === 0);
+    if (!d) return;
+    const dx = d.x - f.x,
+      dz = d.z - f.z,
+      l = hypot(dx, dz) || 0.01;
+    if (l > 8 || o.s === 'windup' || o.s === 'release') return;
+    if (f.near()?.slot === 0) {
+      f.mx = f.mz = 0;
+      f.pickup();
+      return;
+    }
+    const [fx, fz] = f.dir(),
+      k = dist > 2.6 || l < 1.6 ? 1 : 0.5;
+    f.mz = lerp(f.mz, clamp((dx * fx + dz * fz) / l, -1, 1), k);
+    f.mx = lerp(f.mx, clamp((dz * fx - dx * fz) / l, -1, 1), k);
+    f.sprint = false;
   }
   /* keep elbow room from teammates */
   spread() {

@@ -13,7 +13,7 @@ const BOX = () => new THREE.BoxGeometry(1, 1, 1);
 /* Draw calls are the biggest part of each frame, so the parts of a rigid group (torso, weapon,
    shield) that share a material are merged into one mesh: the tabard and its skirt, the shoulder
    guards and gorget, a weapon's metal fittings. Limbs move on their own and stay separate. */
-function mergeRigid(group) {
+export function mergeRigid(group) {
   const byMat = new Map();
   for (const o of group.children) {
     if (!o.isMesh) continue;

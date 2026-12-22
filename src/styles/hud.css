@@ -315,3 +315,17 @@
   display: block;
   font-size: 22px;
 }
+
+#pickhint {
+  position: absolute;
+  left: 50%;
+  bottom: 150px;
+  transform: translateX(-50%);
+  background: #1b0d0fb0;
+  padding: 6px 12px;
+  font-weight: 700;
+}
+#pickhint b {
+  color: var(--gold);
+  margin-right: 8px;
+}

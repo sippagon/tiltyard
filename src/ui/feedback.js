@@ -165,6 +165,27 @@ export function react() {
       clang(0.15);
       if (us) say('Clash');
     }
+    if (e.type === 'disarm') {
+      clang(0.45);
+      thud(0.5);
+      tone(520, 130, 0.35, 0.2, 'square');
+      burst(e.p, 30, '#ffe9a8', 6, 1);
+      fz(0.12);
+      if (us) state.shake = max(state.shake, 0.8);
+      if (mine) {
+        icon('open', 'Disarmed them. Strike now');
+        state.cheer = 1;
+      } else if (onme) {
+        state.hurt = 1;
+        from(e.f);
+        say(`-${e.n}`, '#ff9a9a');
+        icon('bad', `Out of stamina. You lost your ${e.w.toLowerCase()}`);
+      }
+    }
+    if (e.type === 'pickup') {
+      hiss(1500, 3200, 0.16, 0.18);
+      if (mine) say(`Picked up ${e.f.W.n.toLowerCase()}`);
+    }
     if (e.type === 'break') {
       clang(0.3);
       if (mine) icon('bad', 'Out of stamina');

@@ -36,6 +36,7 @@ export function newRound() {
   state.brains = [];
   state.events = [];
   state.arrows = [];
+  state.drops = [];
   state.score = [0, 0];
   ended = 0;
   state.freeze = 0;

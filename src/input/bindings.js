@@ -18,6 +18,7 @@ export const BDEF = {
   slot1: ['Digit1'],
   slot2: ['Digit2'],
   bandage: ['Digit3'],
+  pickup: ['KeyG'],
   view: ['KeyP'],
 };
 export const BN = [
@@ -36,6 +37,7 @@ export const BN = [
   ['slot1', 'Main weapon'],
   ['slot2', 'Sidearm'],
   ['bandage', 'Bandage'],
+  ['pickup', 'Pick up your weapon'],
   ['view', 'First or third person'],
 ];
 export const FIXED = ['M2', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Space', 'Escape'];

@@ -4,6 +4,10 @@
 
 ### Changed
 
+- **Disarm:** a blow you have no stamina left to block knocks the weapon from your hands, half its
+  damage gets through, and the attacker keeps the initiative. You draw your other weapon, or fight
+  with your fists if both are gone. Stand over your weapon and press G to pick it up. Opponents
+  follow the same rules and go back for theirs. Auto-parries no longer break your guard at zero stamina.
 - **A model for every weapon:** weapons that shared one shape at different sizes now each have
   their own: a double-bitted battle axe, a broad horned Dane axe, a cleaver-bladed executioner's axe,
   a francisca, a hatchet with a hammer poll and a plain woodsman's axe; a leaf-bladed short sword,

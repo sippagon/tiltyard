@@ -101,6 +101,8 @@ export function buildArms(w, S, add, M) {
   };
 
   switch (lk.k) {
+    case 'none':
+      break;
     case 'sword': {
       blade(lk.w ?? 0.036, lk.g ?? 0.24, lk.gl ?? 0.25, 0.14, lk);
       if (lk.quill)

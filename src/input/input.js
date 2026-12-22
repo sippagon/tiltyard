@@ -54,7 +54,8 @@ export function press(c, down) {
     unhold(c);
     return true;
   }
-  if (a === 'slot1' || a === 'slot2') state.me.swap(state.me.slots[a === 'slot1' ? 0 : 1]);
+  if (a === 'slot1' || a === 'slot2') state.me.swap(a === 'slot1' ? 0 : 1);
+  else if (a === 'pickup') state.me.pickup();
   else if (a === 'bandage') state.me.bandage();
   else if (a === 'view') {
     T.view = T.view === 'tp' ? 'fp' : 'tp';

@@ -66,6 +66,7 @@ src/
     post.js             finishing pass: brush filter, ink outlines, grading, grain; quality levels
     paint.js            brush-painted textures: sky, ground, pavilion cloth, castle stone
     arms.js             weapon models built from parts, one design per weapon
+    drops.js            weapons knocked to the ground
   ui/
     menu.js             menu screens, loadout and settings
     controls.js         key rebinding screen
@@ -101,6 +102,13 @@ carries the weapons of its three Chivalry 2 subclasses; Archers use javelins, th
 sidearms until bows are added. Pick the class on the Loadout screen. Duel opponents get a class
 (random with "Any weapon"), scaled in health by their level, and both battle teams field all four.
 Class abilities (Leaping Strike, Sprint Charge, Tackle) and class looks are not in yet.
+
+## Disarm
+
+Blocking a blow without the stamina to pay for it drops the weapon in hand (`Fighter.disarm`, called
+from `hits.js`). `state.drops` holds weapons on the ground; only the owner can pick one up. The
+`fists` entry in `WEAPONS` is what an empty-handed fighter uses. Tiring out while holding a block, or
+being kicked, breaks the guard but does not disarm.
 
 ## Weapons
 

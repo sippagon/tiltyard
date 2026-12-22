@@ -6,6 +6,7 @@ import { T } from '../core/settings.js';
 import { $, PI, abs, calm, clamp, cos, ease, hypot, lerp, max, min, fxRnd, sin } from '../core/util.js';
 import { Model } from './model.js';
 import { mat } from './scene.js';
+import { drawDrops } from './drops.js';
 import { present, renderScale } from './post.js';
 
 /* Match the canvas to the window, the screen's scaling and Auto's resolution, checked every frame:
@@ -145,6 +146,7 @@ export function render(dt, t) {
     state.cam.updateProjectionMatrix();
   }
   state.crowd.tick(t);
+  drawDrops();
   const w = innerWidth,
     h = innerHeight;
   fit();
