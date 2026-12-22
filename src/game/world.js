@@ -93,11 +93,11 @@ function enter(w, x, z, dx, dz, p) {
   }
   return a < b ? a : Infinity;
 }
-/* is there a wall, too high to see over, between two points? */
-export function blocked(ax, az, bx, bz) {
+/* is there a wall, too high to see over (or higher than `low`), between two points? */
+export function blocked(ax, az, bx, bz, low = LOW) {
   const m = state.map;
   if (!m) return false;
-  for (const w of m.walls) if (!w.open && w.h > LOW && enter(w, ax, az, bx - ax, bz - az, 0) < 1) return true;
+  for (const w of m.walls) if (!w.open && w.h > low && enter(w, ax, az, bx - ax, bz - az, 0) < 1) return true;
   return false;
 }
 /* how many times (dx, dz) you can go from (x, z), up to max, before the edge or a high wall */

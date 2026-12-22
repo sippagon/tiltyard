@@ -77,14 +77,14 @@ export function newRound() {
         ['knight', 'long', 'knight'],
         ['footman', 'halberd', 'squire'],
         ['vanguard', 'greatsword', 'knight'],
-        ['archer', 'javelin', 'squire'],
+        ['archer', 'bow', 'squire'],
       ],
       foes = [
         ['knight', 'axe', 'knight'],
         ['footman', 'shield', 'squire'],
         ['vanguard', 'daneaxe', 'knight'],
         ['knight', 'long', 'knight'],
-        ['archer', 'javelin', 'squire'],
+        ['archer', 'bow', 'squire'],
       ],
       A = ['Aldric', 'Bram', 'Cedric', 'Doran'],
       B = ['Edric', 'Fulk', 'Gareth', 'Hugh', 'Ivo'];

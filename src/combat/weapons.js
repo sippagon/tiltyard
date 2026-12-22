@@ -1249,7 +1249,7 @@ export const WEAPONS = {
     cat: 'bow',
     dt: 'cut',
     bow: 1,
-    shot: 65,
+    shot: 55,
     draw: 1.1,
     v: 52,
     ammo: 14,
@@ -1278,7 +1278,7 @@ export const WEAPONS = {
     cat: 'bow',
     dt: 'cut',
     bow: 1,
-    shot: 80,
+    shot: 65,
     /* carried loaded: a moment to aim, then as long as you like without tiring */
     draw: 0.25,
     load: 2,

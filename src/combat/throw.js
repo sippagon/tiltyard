@@ -52,6 +52,8 @@ export function launch(f, slot) {
    SIGHT, a hand's breadth off at most up to 20 m, and low beyond that */
 const SIGHT = 15,
   FLAT = 4;
+/* how much higher than the target to aim an arrow of speed v at l metres */
+export const lift = (v, l) => (FLAT * l * (l - SIGHT)) / (2 * v * v);
 export const eyeY = (f) => 1.68 - 0.56 * f.crouch;
 export function loose(f, k) {
   const W = f.W,

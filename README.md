@@ -51,8 +51,9 @@ src/
     poses.js            weapon poses and swing curves, hit zones
     fighter.js          Fighter: state machine, movement, attacks, blade tracing
     hits.js             parry box, blocking, counters and damage (strike)
-    throw.js            thrown weapons: flight, hits, blocks, landing
+    throw.js            thrown weapons and arrows: flight, hits, blocks, landing
   ai/brain.js           enemy AI, which plays by the same rules as the player
+  ai/archer.js          how the AI fights with a bow, and what it does when shot at
   game/
     match.js            rounds, spawning, the per-tick simulation step
     world.js            the ground's shape: edges, walls, sight lines, ways round
@@ -116,10 +117,18 @@ Press B in a fight to change class and weapons (`ui/quickkit.js`). The panel wri
 the Loadout screen, and `rearm` in `game/match.js` reads them when you respawn. While `state.kit` is
 true the mouse is free but the fight goes on; releasing the mouse any other way still pauses.
 
+## Bows
+
+An arrow is an entry in `state.thrown` with `arrow: true` (`loose` and `pierce` in `combat/throw.js`), and a
+weapon is a bow if it has `bow`, `shot`, `draw`, `v` and `ammo` in `combat/weapons.js`; `load` makes it a
+crossbow. Sway moves the real aim, so arrows go where the crosshair is. Supply crates are `state.crates`:
+`crate` boxes in a map, or two by the fence in the team battle. The numbers and the balance behind them are in
+[docs/research/chivalry2-archery.md](docs/research/chivalry2-archery.md).
+
 ## Castle siege
 
 Chivalry 2's Team Objective gives one side a series of objectives against the clock. Its timings are not
-published, so all of ours are in `RULES` in `game/siege.js`, tuned on computer-only matches: in 40 of them the attackers won 23, and matches took 3½ to 10 minutes (7 is typical).
+published, so all of ours are in `RULES` in `game/siege.js`, tuned on computer-only matches: in 40 of them the attackers won 20, and matches took 3½ to 10 minutes (7 is typical).
 
 - `game/world.js` answers every question about the ground: may I stand here (`confine`), is there a wall
   between (`blocked`), how far to the wall (`reach`), which way round (`route`). With `state.map` null it is

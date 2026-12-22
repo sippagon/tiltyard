@@ -5,6 +5,7 @@ import { T } from '../core/settings.js';
 import { abs, clamp, hypot, lerp, max, min, rnd, wrap } from '../core/util.js';
 import { speed } from '../combat/throw.js';
 import { attacking, cares, post } from '../game/siege.js';
+import { aimedAt, archer, bowman, cover, lane, weather } from './archer.js';
 import { blocked, route } from '../game/world.js';
 import { LESSONS, practiceAttacks } from '../game/lessons.js';
 
@@ -49,6 +50,9 @@ export class Brain {
       for (const b of state.brains)
         if (b !== this && b.f.team === f.team && b.tgt === o && !b.f.dead) c += 2.4;
       if (o === this.tgt) c -= 1.6;
+      /* archers look for someone they can hit; everyone else would rather catch an archer */
+      if (f.W.bow) c += lane(f, o) ? 0 : 6;
+      else if (o.W.bow) c -= 0.65 * l;
       if (l < 2.7 && o.state === 'windup' && abs(wrap(bearing(o, f) - o.yaw)) < 0.4) c -= 2.5;
       if (c < bs) {
         bs = c;
@@ -71,6 +75,8 @@ export class Brain {
     const f = this.f,
       L = this.L;
     if (f.dead) return;
+    if (bowman(f) && !L.practice && archer(this, dt, you)) return;
+    this.under = L.practice ? null : aimedAt(this);
     if (state.siege && !state.siege.over) {
       if (!you) return this.march(dt);
       /* something stands between them: walk round it first */
@@ -194,9 +200,12 @@ export class Brain {
       }
       for (const p of state.thrown) {
         if (p.f.team === f.team || p.t < L.react * 0.7 || p.seen.has(f)) continue;
+        /* only a shield stops an arrow */
+        if (p.arrow && !f.W.shield) continue;
         const l = hypot(f.x - p.x, f.z - p.z),
           v = hypot(p.vx, p.vz) || 1;
-        if (l > 6 || ((f.x - p.x) * p.vx + (f.z - p.z) * p.vz) / (l * v || 1) < 0.95) continue;
+        if (l > (p.arrow ? 12 : 6) || ((f.x - p.x) * p.vx + (f.z - p.z) * p.vz) / (l * v || 1) < 0.95)
+          continue;
         p.seen.add(f);
         if (rnd() < L.parry) this.guard = max(this.guard, l / v + 0.25);
       }
@@ -357,8 +366,19 @@ export class Brain {
     f.mx = this.turn * (dist < 4 ? 0.6 : 0.1);
     f.sprint = dist > 4.5 || (this.chg && dist > 2.2);
     if (L.practice) f.mx = 0;
+    if (this.under && dist > 3) weather(this);
     this.fetch(dist, o);
     this.spread();
+  }
+  /* your place in the siege, thought over again every couple of seconds */
+  station(dt) {
+    this.postT = (this.postT || 0) - dt;
+    if (!this.at || this.postT < 0 || this.atStage !== state.siege.stage) {
+      this.postT = 1.5 + rnd() * 1.5;
+      this.atStage = state.siege.stage;
+      this.at = post(this.f);
+    }
+    return this.at;
   }
   /* in the siege, with nobody near enough to fight: go where the objective needs you, or to a place
      given. Bandages and lost weapons are seen to on the way */
@@ -368,15 +388,17 @@ export class Brain {
     this.guard = 0;
     this.plan = this.act = this.evade = null;
     if (f.state === 'aim') f.feint();
-    this.postT = (this.postT || 0) - dt;
-    if (!this.at || this.postT < 0 || this.atStage !== state.siege.stage) {
-      this.postT = 1.5 + rnd() * 1.5;
-      this.atStage = state.siege.stage;
-      this.at = post(f);
+    this.station(dt);
+    /* hurt and under fire: behind something first */
+    if (this.under && !to && f.bandages && f.hp < f.maxHp * 0.6 && !(this.hideT > state.now)) {
+      this.hide = cover(f, this.under);
+      this.hideT = state.now + 4;
     }
+    const hide = !to && this.hideT > state.now && f.bandages ? this.hide : null;
     if (
       f.bandages &&
       !to &&
+      (!hide || hypot(hide.x - f.x, hide.z - f.z) < 0.8) &&
       f.state === 'idle' &&
       (f.bleed || (f.hp < f.maxHp * 0.5 && f.calm > 1.5)) &&
       rnd() < 2 * dt
@@ -384,7 +406,7 @@ export class Brain {
       return f.bandage();
     /* your own main weapon lying near: fetch it, unless it has proved out of reach */
     const lost = !to && f.lost[0] && f.can(f.slots[0]) && state.drops.find((d) => d.f === f && d.slot === 0);
-    let g = to || this.at;
+    let g = to || hide || this.at;
     if (lost && state.now - lost.at < 14 && hypot(lost.x - f.x, lost.z - f.z) < 8) {
       g = lost;
       if (f.near()?.slot === 0) {
@@ -419,6 +441,7 @@ export class Brain {
       f.mz = 0.2;
       f.sprint = false;
     }
+    if (this.under && !there) weather(this);
     this.spread();
   }
   /* throwing: javelins, throwing axes and mallets often, belt knives now and then, at someone out of

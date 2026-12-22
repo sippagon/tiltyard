@@ -12,6 +12,9 @@
   (G). Either side may use any of them. Duels have none.
 - **Crossbow:** always loaded for the first shot, never tires you, and hits hardest, with extra against Knights
   and Footmen. Reloading takes 2 seconds standing still, and a hit stops it.
+- **Computer archers** in the team battle and the siege, and in duels if you pick a bow as the opponent's weapon.
+  They keep their distance, lead a moving target, draw a sidearm when rushed and refill at crates. Against
+  bows, shield carriers raise the shield, others weave and try to catch the archer.
 - **Castle siege,** modelled on Chivalry 2's Team Objective: 8 v 8, attack or defend. Push the ram to the
   gate and break it, take the courtyard, kill the lord in his hall, against the clock, with overtime.
   Fighters come back in groups at a spawn that moves with the fight. A new map with a road, curtain

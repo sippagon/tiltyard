@@ -4,6 +4,7 @@ import { FOES } from '../combat/foes.js';
 import { Brain } from '../ai/brain.js';
 import { T } from '../core/settings.js';
 import { PI, hypot, max, min, rnd } from '../core/util.js';
+import { WEAPONS } from '../combat/weapons.js';
 import { RAM } from './maps/siege.js';
 
 /* The castle siege: attackers push the ram to the gate and break it, hold the courtyard, then kill
@@ -55,7 +56,7 @@ const ALLIES = ['Aldric', 'Bram', 'Cedric', 'Doran', 'Osric', 'Leofric', 'Wystan
     ['knight', 'axe'],
     ['footman', 'shield'],
     ['vanguard', 'daneaxe'],
-    ['archer', 'throwaxe'],
+    ['archer', 'bow'],
   ],
   RED = { col: '#a3182a', col2: '#f2ead6' };
 
@@ -264,6 +265,14 @@ export function post(f) {
     r = () => rnd() * 2 - 1,
     i = f.slot % 8;
   if (f.lord) return { ...m.lord };
+  /* archers stand back from it, to one side, with a view of it */
+  if (WEAPONS[f.w].bow) {
+    const a = attacking(f) ? 1 : -1,
+      s = i % 2 ? 1 : -1;
+    if (S.stage === 0) return { x: s * (3 + rnd() * 2.5), z: max(-2.6, ramZ() + a * (9 + r())) };
+    if (S.stage === 1) return { x: s * (3 + rnd() * 3), z: m.ring.z + a * (9.5 + r()) };
+    return a > 0 ? { x: s * (1.5 + rnd() * 2), z: -39 + r() } : { x: s * (3 + rnd()), z: -52.5 };
+  }
   if (S.stage === 0) {
     const z = ramZ();
     if (attacking(f))
@@ -287,6 +296,7 @@ export function post(f) {
 export function cares(f, o, l) {
   const S = state.siege;
   if (f.lord) return l < 5 && hypot(o.x - state.map.lord.x, o.z - state.map.lord.z) < 6.5;
-  if (o.lord) return S.stage === 2 && S.gap <= 0 && l < 12;
+  if (o.lord) return S.stage === 2 && S.gap <= 0 && l < (WEAPONS[f.w].bow ? 20 : 12);
+  if (WEAPONS[f.w].bow) return l < 25;
   return l < (['javelin', 'throwaxe'].includes(f.w) ? 9 : onObjective(f) ? 5 : 7);
 }
