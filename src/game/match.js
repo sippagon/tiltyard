@@ -25,6 +25,12 @@ const spot = (team, i) => [
   team ? -state.ARENA + 2.5 : state.ARENA - 2.5,
   team ? PI : 0,
 ];
+/* the same place, or the nearest free one beside it: nobody comes back on top of somebody */
+const clear = (x, z, yaw) => {
+  const free = (x) => state.fighters.every((f) => f.dead || hypot(f.x - x, f.z - z) > 0.9),
+    side = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4].find((d) => free(x + d)) || 0;
+  return [x + side, z, yaw];
+};
 const RED = {
   col: '#a3182a',
   col2: '#f2ead6',
@@ -179,8 +185,8 @@ export function simStep(dt) {
   for (const b of state.brains) b.step(dt, war && ended ? null : b.pick(dt) || (war ? null : state.me));
   for (const f of state.fighters) f.step(dt);
   stepThrown(dt);
+  apart();
   if (state.siege) {
-    apart();
     const won = ended ? null : stepSiege(dt, comeBack);
     if (won !== null) decided(won === 0);
     else if (state.me.dead && !ended) $('banner').textContent = `Back in ${Math.ceil(wait(state.me))}`;
@@ -189,13 +195,13 @@ export function simStep(dt) {
   }
   if (war) {
     for (const f of state.fighters)
-      if (f.dead && !ended && state.now > f.back) comeBack(f, ...spot(f.team, f === state.me ? 2 : f.slot));
+      if (f.dead && !ended && state.now > f.back)
+        comeBack(f, ...clear(...spot(f.team, f === state.me ? 2 : f.slot)));
     if (state.me.dead && !ended) $('banner').textContent = `Back in ${Math.ceil(state.me.back - state.now)}`;
     if (!ended && max(...state.score) >= GOAL) decided(state.score[0] >= GOAL);
     else if (ended && state.now > ended) over();
     return;
   }
-  apart();
   if (FOES[T.foe].practice)
     for (const f of state.fighters)
       if (f.hp < 50) {

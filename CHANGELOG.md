@@ -149,6 +149,11 @@
 - Fonts are self-hosted through `@fontsource` (Latin subset, weights in use only) instead of loading
   from Google Fonts.
 
+### Fixed
+
+- **Team battle:** fighters no longer walk through each other. They push apart, as in duels and the
+  siege, and nobody comes back to life standing on top of a teammate.
+
 ### Security
 
 - Production builds carry a strict Content-Security-Policy and `no-referrer`.
