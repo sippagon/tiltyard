@@ -62,19 +62,21 @@ export function newRound() {
   if (state.scene && was !== look()) yard();
   if (L.siege) muster();
   else if (L.battle) {
-    /* each side fields every class: [class, weapon] for the three allies after you, and the five foes */
+    /* each side fields every class: [class, weapon, skill] for the four allies after you, and the five
+       foes. Tuned on computer-only battles so each side wins about half: gear decides it (blue
+       used to win one in four, mostly for its throwing axe archer), so measure again after changing any */
     const gear = [
-        ['knight', 'long'],
-        ['footman', 'halberd'],
-        ['vanguard', 'greatsword'],
-        ['archer', 'javelin'],
+        ['knight', 'long', 'knight'],
+        ['footman', 'halberd', 'squire'],
+        ['vanguard', 'greatsword', 'knight'],
+        ['archer', 'javelin', 'squire'],
       ],
       foes = [
-        ['knight', 'axe'],
-        ['footman', 'shield'],
-        ['vanguard', 'daneaxe'],
-        ['knight', 'long'],
-        ['archer', 'throwaxe'],
+        ['knight', 'axe', 'knight'],
+        ['footman', 'shield', 'squire'],
+        ['vanguard', 'daneaxe', 'knight'],
+        ['knight', 'long', 'knight'],
+        ['archer', 'javelin', 'squire'],
       ],
       A = ['Aldric', 'Bram', 'Cedric', 'Doran'],
       B = ['Edric', 'Fulk', 'Gareth', 'Hugh', 'Ivo'];
@@ -90,9 +92,9 @@ export function newRound() {
       name: 'You',
     });
     state.fighters.push(state.me);
-    A.forEach((name, i) => add(name, 0, i < 2 ? i : i + 1, gear[i], i % 2 ? 'squire' : 'knight'));
-    B.forEach((name, i) => add(name, 1, i, foes[i], i % 2 ? 'squire' : 'knight'));
-    function add(name, team, i, [cls, w], lv) {
+    A.forEach((name, i) => add(name, 0, i < 2 ? i : i + 1, gear[i]));
+    B.forEach((name, i) => add(name, 1, i, foes[i]));
+    function add(name, team, i, [cls, w, lv]) {
       const [x, z, yaw] = spot(team, i),
         f = new Fighter({
           x,

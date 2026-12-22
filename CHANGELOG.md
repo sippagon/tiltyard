@@ -153,6 +153,8 @@
 
 - **Team battle:** fighters no longer walk through each other. They push apart, as in duels and the
   siege, and nobody comes back to life standing on top of a teammate.
+- **Team battle balance:** blue used to win only about one match in four. Its archer now carries javelins
+  instead of throwing axes and its second knight is more skilled, so the two sides are about even.
 
 ### Security
 
