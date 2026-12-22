@@ -1,6 +1,6 @@
 import { state, emit } from '../core/state.js';
 import { T } from '../core/settings.js';
-import { confine, stops } from '../game/world.js';
+import { confine, outside, stops } from '../game/world.js';
 import { PI, abs, cos, hypot, max, rnd, sin, wrap } from '../core/util.js';
 import { armour } from './classes.js';
 import { FOES } from './foes.js';
@@ -13,6 +13,8 @@ import { ONEARM, WEAPONS, flies } from './weapons.js';
    object moves from state.thrown to state.drops. Damage and windup are Chivalry 2's; the speeds,
    the arc and the head and leg multipliers (the same as for swings) are ours. */
 
+/* an arrow to the head: the usual 1.5 and the Archer's 25% (Chivalry 2) */
+const HEADSHOT = 1.875;
 const G = 9;
 /* throws are sighted in at this distance: there, a weapon lands on the crosshair */
 const ZERO = 6;
@@ -44,6 +46,98 @@ export function launch(f, slot) {
     t: 0,
     seen: new Set(),
   });
+}
+/* An arrow is a thrown thing too, but flies faster and flatter, is spent when it hits, and only a
+   shield stops it. It leaves from beside the eye, so it goes where the crosshair is: sighted in at
+   SIGHT, a hand's breadth off at most up to 20 m, and low beyond that */
+const SIGHT = 15,
+  FLAT = 4;
+export const eyeY = (f) => 1.68 - 0.56 * f.crouch;
+export function loose(f, k) {
+  const W = f.W,
+    v = W.v * k,
+    cp = cos(f.pitch),
+    sy = sin(f.yaw),
+    cy = cos(f.yaw),
+    d = [-sy * cp, sin(f.pitch), -cy * cp],
+    eye = [f.x, eyeY(f), f.z],
+    p = [eye[0] + cy * 0.05 + d[0] * 0.4, eye[1] + d[1] * 0.4 - 0.04, eye[2] - sy * 0.05 + d[2] * 0.4],
+    a = d.map((c, i) => eye[i] + c * SIGHT - p[i]),
+    l = hypot(...a);
+  state.thrown.push({
+    f,
+    arrow: true,
+    n: W.shot * k,
+    g: FLAT,
+    w: f.w,
+    x: p[0],
+    y: p[1],
+    z: p[2],
+    px: p[0],
+    py: p[1],
+    pz: p[2],
+    vx: (a[0] / l) * v,
+    vy: (a[1] / l) * v + (FLAT * l) / W.v / 2,
+    vz: (a[2] / l) * v,
+    t: 0,
+    seen: new Set(),
+  });
+}
+/* spent: gone, or left standing in what it struck. Only for show, so the oldest make way */
+function spent(o, stick) {
+  state.thrown = state.thrown.filter((q) => q !== o);
+  if (!stick) return;
+  const v = hypot(o.vx, o.vy, o.vz) || 1;
+  state.arrows.push({ x: o.x, y: o.y, z: o.z, d: [o.vx / v, o.vy / v, o.vz / v] });
+  if (state.arrows.length > 64) state.arrows.shift();
+}
+/* an arrow meets a body, or the raised shield in front of it */
+function pierce(o, d) {
+  const a = o.f,
+    ally = a.team === d.team,
+    p = [o.x, o.y, o.z],
+    src = { x: o.x - o.vx, z: o.z - o.vz, yaw: 0 },
+    n0 = o.n * T.dmg;
+  if (!ally && d.W.shield && guarding(d) && inBox(d, o.x, o.y, o.z)) {
+    if (d.state === 'block') d.spend((n0 / 5) * d.W.guard);
+    if (d.st <= 0) d.guardBreak();
+    emit('parry', { f: d, d: a, p, arrow: true });
+    spent(o);
+    return true;
+  }
+  const zone = zoneAt(d, o.x, o.y, o.z);
+  if (!zone) return false;
+  const n = n0 * (zone === 'head' ? HEADSHOT : zone === 'legs' ? 0.8 : 1) * (ally ? 0.5 : 1),
+    was = d.state,
+    l = hypot(o.vx, o.vz) || 1;
+  d.calm = 0;
+  d.struck(src, zone, 0.8, 'stab');
+  d.hp -= n;
+  d.vx += (o.vx / l) * 1.2;
+  d.vz += (o.vz / l) * 1.2;
+  emit('hit', {
+    f: a,
+    d,
+    p,
+    zone,
+    n: Math.round(n),
+    k: 'stab',
+    w: o.w,
+    arrow: true,
+    opened: d.gb,
+    cut: was === 'windup' || was === 'release',
+    dir: [d.hitA.x, d.hitA.z],
+  });
+  if (!ally) a.dealt(n);
+  if (d.hp <= 0) d.die(a);
+  else {
+    d.set('flinch', 0.4);
+    d.queue = null;
+    d.atk = null;
+    d.rip = 0;
+  }
+  spent(o);
+  return true;
 }
 /* the weapon comes to rest. Edged and pointed ones stick where they strike the ground */
 function land(o, stick, x = o.x, z = o.z) {
@@ -157,15 +251,25 @@ export function stepThrown(dt) {
     o.px = o.x;
     o.py = o.y;
     o.pz = o.z;
-    const h = dt / SUB;
-    fly: for (let i = 0; i < SUB; i++) {
-      o.vy -= G * h;
+    /* fast arrows in smaller steps, so that none passes through anybody */
+    const steps = o.arrow ? Math.ceil((hypot(o.vx, o.vy, o.vz) * dt) / 0.07) : SUB,
+      h = dt / steps;
+    fly: for (let i = 0; i < steps; i++) {
+      o.vy -= (o.g ?? G) * h;
       o.x += o.vx * h;
       o.y += o.vy * h;
       o.z += o.vz * h;
       for (const d of state.fighters)
         if (d !== o.f && !d.dead && (d.team !== o.f.team || T.ff) && hypot(d.x - o.x, d.z - o.z) < 1.2)
-          if (meet(o, d)) break fly;
+          if ((o.arrow ? pierce : meet)(o, d)) break fly;
+      if (o.arrow) {
+        const hard = stops(o.x, o.y, o.z);
+        if (o.y > 0.02 && !hard) continue;
+        /* over the fence it is gone */
+        spent(o, !hard || !outside(o.x, o.z, 1));
+        emit('stick', { f: o.f, p: [o.x, max(0.05, o.y), o.z] });
+        break;
+      }
       const w = WEAPONS[o.w];
       if (o.y <= 0.03) {
         const stick = w.dt !== 'blunt' || o.w === 'goedendag';

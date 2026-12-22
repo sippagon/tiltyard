@@ -204,13 +204,13 @@ export function initMenu() {
   $('ff').checked = T.ff;
   $('foew').innerHTML =
     '<option value="any">Any weapon</option>' +
-    groups(MAIN)
+    groups(MAIN.filter((k) => !WEAPONS[k].bow))
       .map(
         ([g, ks]) =>
           `<optgroup label="${g}">${ks.map((k) => `<option value="${k}">${WEAPONS[k].n}</option>`).join('')}</optgroup>`,
       )
       .join('');
-  if (!WEAPONS[T.foew] || !MAIN.includes(T.foew)) T.foew = 'any';
+  if (!WEAPONS[T.foew] || !MAIN.includes(T.foew) || WEAPONS[T.foew].bow) T.foew = 'any';
   $('foew').value = T.foew;
   $('modes').addEventListener('change', (e) => {
     T.foe = e.target.value === 'duel' ? T.lvl : e.target.value;
@@ -261,6 +261,7 @@ export function initMenu() {
     kitNote();
   });
   $('nums').tBodies[0].innerHTML = MAIN.map((k) => WEAPONS[k])
+    .filter((w) => !w.bow)
     .map(
       (w) =>
         `<tr><td>${w.n}</td>${w.slash

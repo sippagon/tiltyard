@@ -39,8 +39,6 @@ export const T = {
 try {
   const s = JSON.parse(localStorage.getItem('tiltyard') || '{}');
   if (!s.weapon) delete s.foe;
-  if (s.weapon === 'bow') s.weapon = 'long';
-  if (s.foew === 'bow') s.foew = 'any';
   for (const k in T) if (typeof s[k] === typeof T[k]) T[k] = s[k];
 } catch (e) {}
 /* stored values are only type-checked above: keep numbers inside the ranges the menu can set */

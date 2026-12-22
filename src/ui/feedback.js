@@ -80,7 +80,7 @@ function wounded(e) {
   bleed(e.p, Math.round((edged ? 12 : 5) + e.n * (edged ? 0.22 : 0.1) + (dead ? 16 : 0)), 3.2, e.dir);
   for (const m of state.models) {
     if (m.f === e.d) m.stain(e.p, edged ? 7 : 4);
-    if (m.f === e.f && !e.thrown) m.bloodied(min(1, (m.gory || 0) + (edged ? 0.6 : 0.3)));
+    if (m.f === e.f && !e.thrown && !e.arrow) m.bloodied(min(1, (m.gory || 0) + (edged ? 0.6 : 0.3)));
   }
   if (!dead) return;
   pool(e.d);
@@ -130,7 +130,7 @@ export function react() {
       if (mine) {
         const g = e.zone === 'head';
         say(
-          `${e.around ? 'Around the block ' : e.man === 'accel' ? 'Accel ' : e.man === 'drag' ? 'Drag ' : ''}${e.sp ? 'Special ' : e.counter ? 'Counter ' : e.mode === 'riposte' ? 'Riposte ' : ''}${g ? 'Head hit ' : ''}${e.haft ? 'Haft ' : ''}${e.thrown ? 'Throw ' : ''}${e.n}`,
+          `${e.around ? 'Around the block ' : e.man === 'accel' ? 'Accel ' : e.man === 'drag' ? 'Drag ' : ''}${e.sp ? 'Special ' : e.counter ? 'Counter ' : e.mode === 'riposte' ? 'Riposte ' : ''}${g ? 'Head hit ' : ''}${e.haft ? 'Haft ' : ''}${e.thrown ? 'Throw ' : ''}${e.arrow ? 'Arrow ' : ''}${e.n}`,
           g ? '#ffcb45' : '#fff',
         );
         $('mark').setAttribute('stroke', g ? '#ffcb45' : '#fff');
@@ -151,7 +151,17 @@ export function react() {
       burst(e.p, 20, '#ffe9a8', 5, 0.8);
       fz(0.055);
       if (us) state.shake = max(state.shake, 0.5);
-      if (mine) icon('ok', e.thrown ? 'Throw blocked' : e.sp ? 'Special blocked' : 'Blocked. Strike now');
+      if (mine)
+        icon(
+          'ok',
+          e.arrow
+            ? 'Arrow stopped'
+            : e.thrown
+              ? 'Throw blocked'
+              : e.sp
+                ? 'Special blocked'
+                : 'Blocked. Strike now',
+        );
       else if (onme) icon('foe', 'They blocked');
     }
     if (e.type === 'counter') {
@@ -269,6 +279,11 @@ export function react() {
     }
     if (e.type === 'commit') grunt(e.f);
     if (e.type === 'dodge') hiss(400, 200, 0.2, 0.18);
+    if (e.type === 'bend') hiss(240, 620, 0.5, 0.12, 3);
+    if (e.type === 'dry') {
+      hiss(900, 500, 0.08, 0.2);
+      if (mine) icon('bad', 'Out of arrows');
+    }
     if (e.type === 'shoot') {
       tone(210, 80, 0.18, 0.3, 'triangle');
       hiss(1800, 500, 0.22, 0.3);
@@ -295,6 +310,13 @@ export function react() {
     }
   }
   state.events = [];
+  /* an arrow going past your head */
+  for (const o of state.thrown)
+    if (o.arrow && !o.heard && o.f !== state.me && hypot(o.x - state.me.x, o.z - state.me.z) < 1.6) {
+      o.heard = true;
+      place(o.x, o.z);
+      hiss(3800, 1300, 0.22, 0.5, 4);
+    }
 }
 export function drawLesson() {
   const l = $('lesson');

@@ -1,6 +1,7 @@
 import { state } from '../core/state.js';
 import { T, save } from '../core/settings.js';
 import { $, abs, clamp } from '../core/util.js';
+import { FOCUS } from '../render/renderer.js';
 import { pause } from '../game/flow.js';
 import { FIXED, actOf } from './bindings.js';
 import { syncView } from '../ui/menu.js';
@@ -191,7 +192,8 @@ export function initInput() {
   });
   addEventListener('mousemove', (e) => {
     if (!playing() || !mouseReady() || state.kit) return;
-    const k = 0.0021 * T.sens;
+    /* slower while looking closer with a bow, as much as the picture is larger */
+    const k = 0.0021 * T.sens * (state.me.wantBlock && state.me.W.bow ? FOCUS : 1);
     state.pend[0] -= clamp(e.movementX, -300, 300) * k;
     state.pend[1] -= clamp(e.movementY, -300, 300) * k;
     if (e.movementX && abs(e.movementX) < 250) mvx.push([performance.now(), e.movementX]);

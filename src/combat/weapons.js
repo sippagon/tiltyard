@@ -8,6 +8,8 @@
  m body movement, f follow-through, h how long it hangs there. The other fields are our own balance levers:
  bw: half-width of the parry box in front of the shoulders. box: how far round the body a block covers, from straight ahead. drain: stamina taken from a blocker. guard: own block cost. arc: block half-angle. mv: walking speed. hv: extra heavy damage.
  cb: how far slashes and overheads are drawn back.
+ shot: an arrow's damage at full draw. draw: seconds to draw fully. v: arrow speed. ammo: arrows carried. Not published for
+ Chivalry 2, so ours.
  throw: damage when thrown. tw: windup of a throw, after the same HOLD.
  bnc: how long a blocked swing leaves you open. stag: extra stagger on a hit */
 export const K = {
@@ -1212,6 +1214,64 @@ export const WEAPONS = {
     second: 1,
     head: 0.5,
   },
+  bow: {
+    n: 'Bow',
+    t: 'Quick to draw. Two or three arrows for most fighters',
+    cat: 'bow',
+    dt: 'cut',
+    bow: 1,
+    shot: 45,
+    draw: 0.75,
+    v: 45,
+    ammo: 20,
+    len: 0.66,
+    /* up close it is only a stick: jab, kick or draw the sidearm */
+    slash: [0.15, 0.3, 0.6, 15],
+    over: [0.2, 0.3, 0.6, 18],
+    stab: [0.12, 0.28, 0.6, 15],
+    hv: 6,
+    sp: [0.7, 0.35, 0.85, 30, 'stab'],
+    y: { r: 0.28, e: -1.36, m: 0.7, f: 1.03, h: 0.1 },
+    bnc: 0.6,
+    stag: 0,
+    cb: [0.14, 0.18],
+    box: 1.1,
+    bw: 0.32,
+    drain: 0.6,
+    guard: 1.6,
+    arc: 0.9,
+    mv: 1,
+    look: { k: 'bow', h: 0.62, r: 0.013 },
+  },
+  warbow: {
+    n: 'War bow',
+    t: 'Slow and heavy to draw. Hits much harder, and flies flatter',
+    cat: 'bow',
+    dt: 'cut',
+    bow: 1,
+    shot: 65,
+    draw: 1.1,
+    v: 52,
+    ammo: 14,
+    len: 0.8,
+    /* up close it is only a stick: jab, kick or draw the sidearm */
+    slash: [0.15, 0.3, 0.6, 15],
+    over: [0.2, 0.3, 0.6, 18],
+    stab: [0.12, 0.28, 0.6, 15],
+    hv: 6,
+    sp: [0.7, 0.35, 0.85, 30, 'stab'],
+    y: { r: 0.28, e: -1.36, m: 0.7, f: 1.03, h: 0.1 },
+    bnc: 0.6,
+    stag: 0,
+    cb: [0.14, 0.18],
+    box: 1.1,
+    bw: 0.32,
+    drain: 0.6,
+    guard: 1.6,
+    arc: 0.9,
+    mv: 0.95,
+    look: { k: 'bow', h: 0.84, r: 0.017, long: 1 },
+  },
   /* what you fight with when both weapons are on the ground. Never offered in the loadout */
   fists: {
     n: 'Fists',
@@ -1281,9 +1341,11 @@ export const CATS = [
   ['dagger', 'Daggers'],
   ['tool', 'Tools'],
   ['throw', 'Throwing weapons'],
+  ['bow', 'Bows'],
 ];
-export const DRAW = 0.75,
-  GOAL = 30,
+export const GOAL = 30,
+  /* bows: how long a full draw can be held before it tires you and the aim starts to sway */
+  STEADY = 1.5,
   BANDAGE = 1.8,
   HEAL = 60,
   HEALT = 6,

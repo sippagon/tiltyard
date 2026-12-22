@@ -138,7 +138,8 @@ export function newRound() {
           : T.foew === 'any'
             ? CLASS_KEYS[(rnd() * CLASS_KEYS.length) | 0]
             : classFor(T.foew),
-        list = CLASSES[cls].main,
+        /* a bow only when it was asked for */
+        list = CLASSES[cls].main.filter((k) => !WEAPONS[k].bow),
         w = L.practice ? 'long' : T.foew === 'any' ? list[(rnd() * list.length) | 0] : T.foew,
         hp = Math.round((CLASSES[cls].hp * L.hp) / HP),
         f = new Fighter({
@@ -156,6 +157,14 @@ export function newRound() {
       state.fighters.push(f);
       state.brains.push(new Brain(f, L));
     }
+  }
+  /* a duel with a bow in it starts further apart, or there would be time for one arrow */
+  if (!L.battle && !L.practice && state.fighters.some((f) => f.W.bow))
+    for (const f of state.fighters) f.z += f.team ? -5 : 5;
+  /* the lessons are about fighting up close: an archer starts them with the sidearm out */
+  if (L.practice && state.me.W.bow) {
+    state.me.slot = 1;
+    state.me.w = state.me.slots[1];
   }
   if (THREE && state.scene) buildModels();
   hudBuild();

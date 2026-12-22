@@ -7,8 +7,7 @@
    knives: throwing knives on the belt each life (Chivalry 2 gives them to the Officer and Ambusher).
 
    main and side: the weapons the class may carry in slot 1 and slot 2, the union of its three
-   subclasses' loadouts. Archers fight with their skirmisher and sidearm weapons until bows are
-   added; their primaries include the sidearms for now. def: the default loadout. */
+   subclasses' loadouts. An Archer's primaries include the sidearms. def: the default loadout. */
 
 export const CLASSES = {
   knight: {
@@ -101,13 +100,25 @@ export const CLASSES = {
   },
   archer: {
     n: 'Archer',
-    t: 'Least health and stamina. Javelins and throwing axes (bows come later)',
+    t: 'Least health and stamina. Bows, javelins and throwing axes',
     hp: 90,
     speed: 100,
     stamina: 60,
     chop: 1,
     blunt: 1,
-    main: ['javelin', 'throwaxe', 'short', 'hatchet', 'knife', 'cudgel', 'handaxe', 'falchion', 'mace'],
+    main: [
+      'javelin',
+      'throwaxe',
+      'short',
+      'hatchet',
+      'knife',
+      'cudgel',
+      'handaxe',
+      'falchion',
+      'mace',
+      'bow',
+      'warbow',
+    ],
     side: ['short', 'knife', 'hatchet', 'cudgel', 'handaxe', 'falchion', 'mace'],
     def: ['javelin', 'short'],
   },

@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Bows for the Archer:** the quick Bow and the hard-hitting War Bow. Hold to draw, let go to shoot; the
+  right button looks closer. Arrows drop with distance, stagger, and are stopped only by a raised shield.
+  Holding a full draw tires you and the aim itself wanders, with no hidden spread. In third person the
+  crosshair is true at any distance while you carry a bow.
 - **Castle siege,** modelled on Chivalry 2's Team Objective: 8 v 8, attack or defend. Push the ram to the
   gate and break it, take the courtyard, kill the lord in his hall, against the clock, with overtime.
   Fighters come back in groups at a spawn that moves with the fight. A new map with a road, curtain

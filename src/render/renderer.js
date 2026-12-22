@@ -7,6 +7,7 @@ import { $, PI, abs, calm, clamp, cos, ease, hypot, lerp, max, min, fxRnd, sin }
 import { Model, refit } from './model.js';
 import { drawGore } from './gore.js';
 import { followSun, mat } from './scene.js';
+import { eyeY } from '../combat/throw.js';
 import { blocked, reach } from '../game/world.js';
 import { drawDrops } from './drops.js';
 import { present, renderScale } from './post.js';
@@ -99,8 +100,12 @@ function preview(dt, t) {
   if (pv.next < 0 && f.state === 'idle') {
     const k = ['over', 'slash', 'stab', 'slash'][pv.k++ % 4];
     f.attack(k, pv.k % 3 ? 1 : -1);
+    /* a bow is drawn, held a moment and eased down again */
+    f.ammo = 9;
+    f.hold = !!f.W.bow;
     pv.next = 2.4;
   }
+  if (f.state === 'draw' && f.t > f.dur + 0.8) f.feint();
   const n0 = state.now,
     A0 = state.ARENA,
     m0 = state.map;
@@ -136,15 +141,30 @@ function preview(dt, t) {
      and closes in to aim a throw.
    - It is turned inward so the crosshair marks what a blow or throw straight ahead reaches at AT.
    - The ground, the fence and people standing in the way push it in rather than block the view. */
+/* with a bow the crosshair must be true at any distance, so the camera turns in on whatever the shot
+   is pointed at: the first body, wall or ground along the line of sight */
+function sighted(f, dir) {
+  const y = eyeY(f);
+  let l = reach(f.x, f.z, dir[0], dir[2], 45);
+  if (dir[1] < -0.02) l = min(l, y / -dir[1]);
+  for (const o of state.fighters) {
+    if (o === f || o.dead) continue;
+    const a = (o.x - f.x) * dir[0] + (o.z - f.z) * dir[2];
+    if (a > 1 && a < l && hypot(o.x - f.x - dir[0] * a, o.z - f.z - dir[2] * a) < 0.45) l = a;
+  }
+  return max(1.5, l);
+}
+/* how much closer Focus looks with a bow: this fraction of the usual angle */
+export const FOCUS = 0.5;
 const AT = 6,
   SIDE = 0.64;
 let seat = null;
 function chase(dt, shake, fa) {
   const f = state.me,
     k = (r) => 1 - Math.exp(-r * dt),
-    aim = !calm && f.state === 'aim' ? 1 : 0;
+    aim = !calm && (f.state === 'aim' || f.state === 'draw') ? 1 : 0;
   if (!seat || hypot(seat.x - f.x, seat.z - f.z) > 1.5)
-    seat = { x: f.x, z: f.z, y: 1.62, d: T.camd, side: SIDE, a: 0 };
+    seat = { x: f.x, z: f.z, y: 1.62, d: T.camd, side: SIDE, a: 0, at: AT };
   seat.x = lerp(seat.x, f.x, k(24));
   seat.z = lerp(seat.z, f.z, k(24));
   seat.y = lerp(seat.y, 1.62 - 0.46 * f.crouch, k(10));
@@ -178,13 +198,14 @@ function chase(dt, shake, fa) {
   if (!state.map) want = max(0.55, want);
   /* in at once, back out gently. Never behind a wall, not even for a moment */
   seat.d = want < seat.d ? (state.map ? want : lerp(seat.d, want, k(22))) : lerp(seat.d, want, k(4));
+  seat.at = lerp(seat.at, f.W.bow ? sighted(f, dir) : AT, k(14));
   const x = px - dir[0] * seat.d,
     y = max(0.2, py - dir[1] * seat.d),
     z = pz - dir[2] * seat.d,
     /* what the fighter is aiming at, from the eye */
-    ax = f.x + dir[0] * AT - x,
-    ay = 1.62 - 0.5 * f.crouch + dir[1] * AT - y,
-    az = f.z + dir[2] * AT - z,
+    ax = f.x + dir[0] * seat.at - x,
+    ay = (f.W.bow ? eyeY(f) : 1.62 - 0.5 * f.crouch) + dir[1] * seat.at - y,
+    az = f.z + dir[2] * seat.at - z,
     H = f.hitA ? f.hitA.amp * min(1, f.hitA.t / 0.04) * Math.exp(-f.hitA.t * 8) : 0,
     j = () => (fxRnd() - 0.5) * 0.022 * shake;
   state.cam.position.set(x, y, z);
@@ -239,11 +260,12 @@ export function render(dt, t) {
   state.hurt *= Math.exp(-2.6 * dt);
   state.dirT = max(0, state.dirT - dt * 1.1);
   const live = state.mode === 'play' || state.mode === 'pause',
-    hf = ((T.fov + (state.mode === 'play' && !calm ? 9 * (state.me?.an.run || 0) : 0)) * PI) / 180,
+    focus = live && !state.me?.dead && state.me?.wantBlock && state.me.W.bow ? FOCUS : 1,
+    hf = ((T.fov * focus + (state.mode === 'play' && !calm ? 9 * (state.me?.an.run || 0) : 0)) * PI) / 180,
     fv =
       state.mode === 'menu' || state.mode === 'over'
         ? 70
-        : clamp((2 * Math.atan(Math.tan(hf / 2) / (state.cam.aspect || 1.6)) * 180) / PI, 40, 105);
+        : clamp((2 * Math.atan(Math.tan(hf / 2) / (state.cam.aspect || 1.6)) * 180) / PI, 40 * focus, 105);
   if (abs(state.cam.fov - fv) > 0.1) {
     state.cam.fov = lerp(state.cam.fov, fv, 0.25);
     state.cam.updateProjectionMatrix();
@@ -298,8 +320,10 @@ export function render(dt, t) {
       state.cam.position.z -= sin(state.me.yaw) * sin(state.me.walk) * 0.018 * A.run;
       const k = state.me.hitA,
         H = k ? k.amp * min(1, k.t / 0.04) * Math.exp(-k.t * 8) : 0;
-      state.cam.rotation.x -= (A.ln - 0.05) * 0.12;
-      state.cam.rotation.y -= A.tw * 0.035;
+      /* the body's turn moves the view a little, but not off the mark of a bow */
+      const lk = state.me.W.bow ? 0 : 1;
+      state.cam.rotation.x -= (A.ln - 0.05) * 0.12 * lk;
+      state.cam.rotation.y -= A.tw * 0.035 * lk;
       state.cam.position.x += dx * A.hz * 0.35;
       state.cam.position.z += dz * A.hz * 0.35;
       state.cam.position.y -= A.dip * 0.4;

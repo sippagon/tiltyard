@@ -1,12 +1,72 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* Weapon models, built from simple parts. A weapon lies along its local y axis: the sword hand
    holds it at y = 0 and the striking end is at y = len (the reach the fight uses); hafts and
    pommels run below the hand. Each weapon's `look` (combat/weapons.js) picks a builder and its
    proportions, so forty-odd weapons need no hand-made models. M holds the shared materials. */
 
+/* an arrow with its point at the origin, flying along +y, coloured by vertex */
+export const ARROW = 0.8;
+const part = (g, c) => {
+  const o = g.index ? g.toNonIndexed() : g,
+    k = new THREE.Color(c),
+    n = o.attributes.position.count;
+  o.setAttribute(
+    'color',
+    new THREE.BufferAttribute(
+      new Float32Array(n * 3).map((_, i) => [k.r, k.g, k.b][i % 3]),
+      3,
+    ),
+  );
+  return o;
+};
+/* slung across the back, with the fletchings of a few arrows showing */
+export function quiverGeo() {
+  const g = [
+    part(new THREE.CylinderGeometry(0.062, 0.048, 0.5, 9), '#6b432c'),
+    part(new THREE.CylinderGeometry(0.066, 0.066, 0.03, 9).translate(0, 0.25, 0), '#c79a3b'),
+  ];
+  for (let i = 0; i < 5; i++) {
+    const x = 0.03 * Math.cos(i * 1.3),
+      z = 0.03 * Math.sin(i * 1.3);
+    g.push(part(new THREE.CylinderGeometry(0.005, 0.005, 0.2, 4).translate(x, 0.32, z), '#a9824f'));
+    g.push(part(new THREE.BoxGeometry(0.04, 0.09, 0.004).rotateY(i).translate(x, 0.38, z), '#f2ead6'));
+  }
+  return mergeGeometries(g).rotateZ(-0.5).translate(0.03, 0.34, 0.19);
+}
+export function arrowGeo() {
+  const vane = (a) =>
+    part(new THREE.BoxGeometry(0.042, 0.11, 0.003).translate(0, 0.08 - ARROW, 0).rotateY(a), '#f2ead6');
+  return mergeGeometries([
+    part(
+      new THREE.CylinderGeometry(0.006, 0.006, ARROW - 0.05, 5).translate(0, -ARROW / 2 - 0.025, 0),
+      '#a9824f',
+    ),
+    part(new THREE.ConeGeometry(0.013, 0.06, 4).translate(0, -0.03, 0), '#4d5258'),
+    vane(0),
+    vane(Math.PI / 2),
+  ]);
+}
 const BOX = () => new THREE.BoxGeometry(1, 1, 1);
 
+/* a bow's upper limb from the grip to the nock, as [y, z]; the string is on the +z side. The short
+   bow's tips curl forward, the war bow is one long bend */
+export const bowLimb = ({ h, long }) =>
+  long
+    ? [
+        [0, 0],
+        [h * 0.35, -0.002],
+        [h * 0.7, 0.05],
+        [h, 0.15],
+      ]
+    : [
+        [0, 0],
+        [h * 0.3, -0.035],
+        [h * 0.65, 0.05],
+        [h * 0.88, 0.15],
+        [h, 0.14],
+      ];
 export function buildArms(w, S, add, M) {
   const L = w.len ?? 0.4,
     lk = w.look || { k: 'sword' };
@@ -103,6 +163,35 @@ export function buildArms(w, S, add, M) {
   switch (lk.k) {
     case 'none':
       break;
+    case 'bow': {
+      /* two limbs that thin toward the nocks, bent back to the string, round a bound grip. The string
+         and arrow move, so render/model.js draws them */
+      for (const s of [-1, 1]) {
+        const c = new THREE.CatmullRomCurve3(bowLimb(lk).map(([y, z]) => new THREE.Vector3(0, y * s, z))),
+          n = 14,
+          g = new THREE.TubeGeometry(c, n, lk.r, 6),
+          p = g.attributes.position,
+          v = new THREE.Vector3();
+        for (let i = 0; i < p.count; i++) {
+          const u = Math.floor(i / 7) / n,
+            o = c.getPointAt(u);
+          v.fromBufferAttribute(p, i)
+            .sub(o)
+            .multiplyScalar(1 - 0.55 * u)
+            .add(o);
+          p.setXYZ(i, v.x, v.y, v.z);
+        }
+        g.computeVertexNormals();
+        add(g, M.wood, S);
+        const [y, z] = bowLimb(lk).at(-1);
+        sphere(lk.r * 0.75, lk.long ? M.edge : M.hs, 0, y * s, z);
+        cyl(lk.r + 0.003, lk.r + 0.002, 0.03, M.lth, s * lk.h * 0.42 - 0.015, 6).position.z = lk.long
+          ? -0.035
+          : -0.04;
+      }
+      cyl(lk.r + 0.007, lk.r + 0.007, 0.15, M.lth, -0.075, 8).position.z = -0.005;
+      break;
+    }
     case 'sword': {
       blade(lk.w ?? 0.036, lk.g ?? 0.24, lk.gl ?? 0.25, 0.14, lk);
       if (lk.quill)

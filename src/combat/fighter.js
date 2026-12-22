@@ -21,7 +21,6 @@ import {
   BANDAGE,
   BLEED,
   DISARM,
-  DRAW,
   HEAL,
   HEALT,
   HOLD,
@@ -29,6 +28,7 @@ import {
   OVERKILL,
   PICKR,
   PICKUP,
+  STEADY,
   STUMP,
   THROW,
   WEAPONS,
@@ -38,7 +38,7 @@ import {
   oneArm,
   severs,
 } from './weapons.js';
-import { launch } from './throw.js';
+import { launch, loose } from './throw.js';
 import { CLASSES } from './classes.js';
 import { T } from '../core/settings.js';
 import { emit } from '../core/state.js';
@@ -126,6 +126,8 @@ export class Fighter {
     this.maxSt = C.stamina;
     this.knives = C.knives || 0;
     this.wantThrow = false;
+    this.ammo = WEAPONS[this.slots[0]].ammo || 0;
+    this.sway = [0, 0];
     if (o.st === undefined) this.st = this.maxSt;
     if (o.hp === undefined) this.hp = this.maxHp = C.hp;
     this.poseNow();
@@ -146,7 +148,7 @@ export class Fighter {
   /* weapon slots: the main weapon and a sidearm. Switching takes a moment and only works when you are not swinging */
   swap(i) {
     if (!this.has(i) || (this.slot === i && !this.W.item)) return;
-    if (!['idle', 'block', 'lock'].includes(this.state)) return;
+    if (!['idle', 'block', 'lock', 'draw'].includes(this.state)) return;
     this.slot = i;
     this.w = this.slots[i];
     this.hold = false;
@@ -272,6 +274,29 @@ export class Fighter {
       f: this,
     });
   }
+  /* let an arrow go, drawn to c (0 to 1): a weak draw is slower and does less */
+  shoot(c) {
+    this.ammo--;
+    loose(this, 0.35 + 0.65 * c);
+    emit('shoot', {
+      f: this,
+      c,
+    });
+  }
+  /* a full draw held too long: the aim itself wanders, so the arrow still goes where you see it point */
+  wander(dt) {
+    const over = this.t - this.dur - STEADY,
+      k = over > 0 ? 0.012 * min(1, over / 1.5) + 0.012 * clamp((25 - this.st) / 25, 0, 1) : 0,
+      n = [k * sin(this.t * 2.3 + this.seed), k * sin(this.t * 3.1 + this.seed * 2)];
+    this.yaw += n[0] - this.sway[0];
+    this.pitch += n[1] - this.sway[1];
+    this.sway = n;
+    if (over > 0) this.spend(12 * dt);
+  }
+  /* raise a guard? Not with a bow in hand: there the same button looks closer */
+  get guards() {
+    return this.wantBlock && !this.W.bow;
+  }
   /* pick it up: takes PICKUP seconds, and a hit or a block stops it */
   pickup() {
     if (!['idle', 'block', 'lock'].includes(this.state) || !this.near()) return;
@@ -300,6 +325,7 @@ export class Fighter {
       armless: null,
       bleed: null,
       knives: this.C.knives || 0,
+      ammo: WEAPONS[sl[0]].ammo || 0,
       wantThrow: false,
       bandages: 1,
       heal: 0,
@@ -544,7 +570,7 @@ export class Fighter {
       q = this.dur ? clamp(this.t / this.dur, 0, 1) : 1;
     const bow = this.W.bow,
       st = this.state;
-    this.pull = st === 'draw' ? ease(clamp(this.t / DRAW, 0, 1)) : 0;
+    this.pull = st === 'draw' ? ease(clamp(this.t / this.dur, 0, 1)) : 0;
     if ((bow && st === 'draw') || st === 'loose')
       this.pose = blend(this.from, BOWA, ease(min(1, this.t / 0.22)));
     else if (this.state === 'windup') {
@@ -651,7 +677,7 @@ export class Fighter {
     else if (st === 'jab' && !this.W.shield)
       this.pose = blend(this.from, [0.34, 1.2, 0.2, 0.3, 0.9, 0.1], ease(min(1, this.t / 0.12)));
     else {
-      this.pose = blend(this.from, IDLE, ease(min(1, this.t / 0.25)));
+      this.pose = blend(this.from, bow ? BOWI : IDLE, ease(min(1, this.t / 0.25)));
       const R = this.an.run;
       if (R > 0.01 && !this.dead) {
         const g = sin(this.walk),
@@ -1044,16 +1070,15 @@ export class Fighter {
       if (this.st <= 0) this.guardBreak();
       else if (!this.wantBlock && this.t > 0.28) this.set('lock', 0.14);
     } else if (s === 'draw') {
-      if (this.wantBlock) {
-        this.hold = false;
-        this.set('lock', 0.12);
-      } else if (!this.hold) {
-        const c = clamp(this.t / DRAW, 0, 1);
+      this.wander(dt);
+      if (this.st <= 0) this.hold = false;
+      if (!this.hold) {
+        const c = clamp(this.t / this.dur, 0, 1);
         if (c > 0.3) {
           this.shoot(c);
           this.set('loose', 0.42);
         } else this.set('lock', 0.1);
-      } else if (this.t > 3) (this.spend(12 * dt), this.st <= 0 && (this.hold = false));
+      }
     } else if (s === 'jab') {
       if (this.t >= 0.15 && this.t < 0.26) this.kickHit(true);
       if (this.t >= this.dur) this.set('idle');
@@ -1061,7 +1086,7 @@ export class Fighter {
       if (this.t >= 0.2 && this.t < 0.36) this.kickHit();
       if (this.t >= this.dur) this.set('idle');
     } else if (s === 'bandage') {
-      if (this.wantBlock) this.set('block');
+      if (this.guards) this.set('block');
       else if (this.t >= this.dur) {
         this.bandages--;
         this.heal = HEALT;
@@ -1072,7 +1097,7 @@ export class Fighter {
         this.set('idle');
       }
     } else if (s === 'aim') {
-      if (this.wantBlock) this.set('block');
+      if (this.guards) this.set('block');
       else if (this.t >= this.dur && !this.wantThrow) this.toss();
       else if (this.t > this.dur + 1.5) {
         /* holding a throw is tiring */
@@ -1081,7 +1106,7 @@ export class Fighter {
       }
     } else if (s === 'pickup') {
       const d = this.near();
-      if (this.wantBlock) this.set('block');
+      if (this.guards) this.set('block');
       else if (!d) this.set('idle');
       else if (this.t >= this.dur) {
         state.drops = state.drops.filter((o) => o !== d);
@@ -1106,7 +1131,18 @@ export class Fighter {
       this.bounced = false;
       const q = this.queue;
       if (this.W.bow) {
-        if (this.hold) this.set('draw', DRAW);
+        if (this.hold && this.ammo > 0) {
+          this.sway = [0, 0];
+          this.set('draw', this.W.draw);
+          emit('bend', {
+            f: this,
+          });
+        } else if (this.hold) {
+          this.hold = false;
+          emit('dry', {
+            f: this,
+          });
+        }
       } else if (this.wantBlock) this.set('block');
       /* empty-handed, or with a throwing knife: draw the weapon you still have, unless you are blocking */
       else if (this.W.item && (this.has(0) || this.has(1)))

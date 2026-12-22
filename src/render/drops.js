@@ -3,7 +3,8 @@ import { state } from '../core/state.js';
 import { PI, clamp, lerp, sin } from '../core/util.js';
 import { WEAPONS, flies } from '../combat/weapons.js';
 import { STEP } from './interp.js';
-import { buildArms } from './arms.js';
+import { arrowGeo, buildArms } from './arms.js';
+import { paintMat } from './body.js';
 import { mergeRigid } from './model.js';
 import { mat } from './scene.js';
 
@@ -40,7 +41,7 @@ function build(d) {
   );
   mergeRigid(arm);
   /* turn it about its middle, not its grip */
-  arm.position.y = -w.len / 2;
+  arm.position.y = w.bow ? 0 : -w.len / 2;
   g.add(arm);
   g.rotation.order = 'YXZ';
   if (w.shield) {
@@ -84,6 +85,7 @@ function mark(g, d, on) {
 function drawThrown() {
   const a = state.mode === 'play' ? clamp(state.acc / STEP, 0, 1) : 1;
   for (const d of state.thrown) {
+    if (d.arrow) continue;
     let g = shown.get(d);
     if (!g) shown.set(d, (g = build(d)));
     g.position.set(lerp(d.px, d.x, a), lerp(d.py, d.y, a), lerp(d.pz, d.z, a));
@@ -99,8 +101,47 @@ function drawThrown() {
     mark(g, d, false);
   }
 }
+/* arrows, in the air and standing in the ground and walls: one instanced mesh */
+const MOST = 96,
+  ONE = new THREE.Vector3(1, 1, 1),
+  spot = new THREE.Vector3(),
+  turn = new THREE.Quaternion(),
+  place = new THREE.Matrix4();
+let quills;
+function drawArrows() {
+  if (!quills) {
+    if (!state.arrows.length && !state.thrown.some((o) => o.arrow)) return;
+    quills = new THREE.InstancedMesh(arrowGeo(), paintMat(), MOST);
+    quills.frustumCulled = false;
+    quills.castShadow = true;
+  }
+  if (quills.parent !== state.scene) state.scene.add(quills);
+  const a = state.mode === 'play' ? clamp(state.acc / STEP, 0, 1) : 1;
+  let n = 0;
+  const put = (x, y, z, sunk) => {
+    if (n >= MOST) return;
+    dir.normalize();
+    spot.set(x, y, z).addScaledVector(dir, sunk);
+    quills.setMatrixAt(n++, place.compose(spot, turn.setFromUnitVectors(up, dir), ONE));
+  };
+  for (const o of state.thrown)
+    if (o.arrow) {
+      dir.set(o.vx, o.vy, o.vz);
+      put(lerp(o.px, o.x, a), lerp(o.py, o.y, a), lerp(o.pz, o.z, a), 0);
+    }
+  for (const o of state.arrows) {
+    dir.set(...o.d);
+    /* in the ground, steeper than it flew: straight along the shaft you would hardly see it */
+    if (o.y < 0.1) dir.setY(0).normalize().multiplyScalar(0.55).setY(-0.83);
+    put(o.x, o.y, o.z, 0.08);
+  }
+  quills.count = n;
+  quills.visible = n > 0;
+  quills.instanceMatrix.needsUpdate = true;
+}
 export function drawDrops() {
   drawThrown();
+  drawArrows();
   for (const [d, g] of shown)
     if (!state.drops.includes(d) && !state.thrown.includes(d)) {
       remove(g);

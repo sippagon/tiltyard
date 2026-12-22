@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { state } from '../core/state.js';
 import { FOES } from '../combat/foes.js';
-import { BLEED } from '../combat/weapons.js';
+import { BLEED, WEAPONS } from '../combat/weapons.js';
 import { blend } from '../combat/poses.js';
 import { T } from '../core/settings.js';
 import { PI, abs, clamp, cos, ease, fxRnd, hypot, lerp, max, min, sin, sqrt } from '../core/util.js';
 import { V, mat, tex } from './scene.js';
-import { buildArms } from './arms.js';
+import { ARROW, arrowGeo, bowLimb, buildArms, quiverGeo } from './arms.js';
 import { CLOTH, buildHead, buildLimbs, buildSkirt, buildTorso, paintCoat, paintMat, wound } from './body.js';
 import { clearGore, spout, throwPiece } from './gore.js';
 
@@ -134,6 +134,8 @@ export class Model {
       c1,
       c2,
     };
+    /* an archer's quiver, worn with a bow */
+    if (f.cls === 'archer' && !own) this.quiver = add(quiverGeo(), body, this.torso);
     this.sword = new THREE.Group();
     this.shd = new THREE.Group();
     this.g.add(this.sword, this.shd);
@@ -201,16 +203,15 @@ export class Model {
       })),
       wood = (this.wood ??= mat('#7b5532'));
     this.bloodied(0);
+    const hs = (this.hsteel ??= mat('#6d7277', { metalness: 0.6, roughness: 0.5 })),
+      lth = (this.lth ??= mat('#4a2f22', { roughness: 0.9 }));
+    buildArms(w, S, add, { steel, dark, gold, edge, wood, hs, lth });
     if (w.bow) {
-      const c = new THREE.QuadraticBezierCurve3(V(0, -0.66, 0.2), V(0, 0, -0.2), V(0, 0.66, 0.2));
-      add(new THREE.TubeGeometry(c, 12, 0.017, 6), wood, S);
-      const g = add(new THREE.CylinderGeometry(0.024, 0.024, 0.14, 7), dark, S);
-      this.str = [0, 1].map(() => add(new THREE.CylinderGeometry(0.0016, 0.0016, 1, 3), edge));
-      this.str.push(add(new THREE.CylinderGeometry(0.009, 0.009, 1, 5), wood));
-    } else {
-      const hs = (this.hsteel ??= mat('#6d7277', { metalness: 0.6, roughness: 0.5 })),
-        lth = (this.lth ??= mat('#4a2f22', { roughness: 0.9 }));
-      buildArms(w, S, add, { steel, dark, gold, edge, wood, hs, lth });
+      this.str = [0, 1].map(() =>
+        add(new THREE.CylinderGeometry(...(this.own ? [0.0009, 0.0009] : [0.0025, 0.0025]), 1, 3), hs),
+      );
+      this.str.push(add(arrowGeo(), (this.shaft ??= paintMat())));
+      this.nock = bowLimb(w.look).at(-1);
     }
     if (w.shield) {
       const sh = new THREE.Shape();
@@ -381,7 +382,10 @@ export class Model {
       j = f.state === 'jab' && f.t < 0.48;
     if (W.bow) {
       if (s < 0) return a.clone();
-      const n = w(lerp(-0.1, 0.1, f.pull), 1.5, lerp(0.52, 0.06, f.pull));
+      /* the string hand draws to the cheek; in first person a little lower, clear of the view */
+      const n = this.own
+        ? w(lerp(-0.1, 0.05, f.pull), lerp(1.46, 1.36, f.pull), lerp(0.52, 0.16, f.pull))
+        : w(lerp(-0.1, 0.1, f.pull), 1.5, lerp(0.52, 0.06, f.pull));
       return f.state === 'draw' ? n : w(0.2, 1.14, 0.34);
     }
     /* one arm: the left takes over the grip if the right is gone. With severed parts turned off in the
@@ -418,6 +422,7 @@ export class Model {
       this.gear();
       this.hist = [];
     }
+    if (this.quiver) this.quiver.visible = !!WEAPONS[f.slots[0]].bow;
     if (this.fell && !f.dead) this.mend();
     this.fell = f.dead;
     const W = f.W,
@@ -628,7 +633,8 @@ export class Model {
     }
     if (this.str) {
       this.sword.updateMatrixWorld();
-      const t = [-0.66, 0.66].map((y) => this.sword.localToWorld(V(0, y, 0.2))),
+      const [ny, nz] = this.nock,
+        t = [-ny, ny].map((y) => this.sword.localToWorld(V(0, y, nz))),
         dr = f.state === 'draw',
         n = dr ? this.hand(1, a, d, c, fa, P) : t[0].clone().lerp(t[1], 0.5);
       this.span(this.str[0], t[0], n);
@@ -636,8 +642,14 @@ export class Model {
       const ar = this.str[2];
       ar.visible = dr;
       if (dr) {
-        const k = V(-sy * cos(f.pitch), sin(f.pitch), -cy * cos(f.pitch));
-        this.span(ar, n, n.clone().addScaledVector(k, 0.78));
+        /* it lies on the hand that holds the bow */
+        const k = a
+          .clone()
+          .add(V(cy * 0.03, 0.045, -sy * 0.03))
+          .sub(n)
+          .normalize();
+        ar.position.copy(n).addScaledVector(k, ARROW);
+        ar.quaternion.setFromUnitVectors(YUP, k);
       }
     }
     const ov =
