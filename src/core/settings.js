@@ -31,6 +31,7 @@ export const T = {
   weapon: 'long',
   cls: 'knight',
   foew: 'any',
+  side: 'attack',
   ff: false,
   wins: 0,
   losses: 0,
@@ -44,6 +45,7 @@ try {
 } catch (e) {}
 /* stored values are only type-checked above: keep numbers inside the ranges the menu can set */
 for (const [k, , lo, hi] of [...SLIDERS, ...VSL]) T[k] = Math.min(hi, Math.max(lo, T[k]));
+if (!['attack', 'defend'].includes(T.side)) T.side = 'attack';
 if (!['full', 'blood', 'off'].includes(T.gore)) T.gore = 'full';
 for (const k of ['wins', 'losses']) T[k] = Math.max(0, Math.floor(T[k])) || 0;
 export const save = () => {

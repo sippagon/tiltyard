@@ -4,6 +4,8 @@ import { bearing } from '../combat/hits.js';
 import { T } from '../core/settings.js';
 import { abs, clamp, hypot, lerp, max, min, rnd, wrap } from '../core/util.js';
 import { speed } from '../combat/throw.js';
+import { attacking, cares, post } from '../game/siege.js';
+import { blocked, route } from '../game/world.js';
 import { LESSONS, practiceAttacks } from '../game/lessons.js';
 
 /* ---------- Enemy brain: plays by the same rules, and only sees you after a reaction delay ---------- */
@@ -42,7 +44,8 @@ export class Brain {
     for (const o of state.fighters) {
       if (o.team === f.team || o.dead) continue;
       const l = hypot(o.x - f.x, o.z - f.z);
-      let c = l;
+      if (state.siege && (!cares(f, o, l) || blocked(f.x, f.z, o.x, o.z))) continue;
+      let c = o.lord ? l - 3 : l;
       for (const b of state.brains)
         if (b !== this && b.f.team === f.team && b.tgt === o && !b.f.dead) c += 2.4;
       if (o === this.tgt) c -= 1.6;
@@ -68,6 +71,14 @@ export class Brain {
     const f = this.f,
       L = this.L;
     if (f.dead) return;
+    if (state.siege && !state.siege.over) {
+      if (!you) return this.march(dt);
+      /* something stands between them: walk round it first */
+      if (hypot(you.x - f.x, you.z - f.z) > 3.2) {
+        const [x, z] = route(f.x, f.z, you.x, you.z);
+        if (x !== you.x || z !== you.z) return this.march(dt, you);
+      }
+    }
     if (!you) {
       f.mx = f.mz = 0;
       f.wantBlock = f.hold = f.sprint = false;
@@ -347,6 +358,67 @@ export class Brain {
     f.sprint = dist > 4.5 || (this.chg && dist > 2.2);
     if (L.practice) f.mx = 0;
     this.fetch(dist, o);
+    this.spread();
+  }
+  /* in the siege, with nobody near enough to fight: go where the objective needs you, or to a place
+     given. Bandages and lost weapons are seen to on the way */
+  march(dt, to) {
+    const f = this.f;
+    f.wantBlock = f.hold = f.duck = f.wantThrow = false;
+    this.guard = 0;
+    this.plan = this.act = this.evade = null;
+    if (f.state === 'aim') f.feint();
+    this.postT = (this.postT || 0) - dt;
+    if (!this.at || this.postT < 0 || this.atStage !== state.siege.stage) {
+      this.postT = 1.5 + rnd() * 1.5;
+      this.atStage = state.siege.stage;
+      this.at = post(f);
+    }
+    if (
+      f.bandages &&
+      !to &&
+      f.state === 'idle' &&
+      (f.bleed || (f.hp < f.maxHp * 0.5 && f.calm > 1.5)) &&
+      rnd() < 2 * dt
+    )
+      return f.bandage();
+    /* your own main weapon lying near: fetch it, unless it has proved out of reach */
+    const lost = !to && f.lost[0] && f.can(f.slots[0]) && state.drops.find((d) => d.f === f && d.slot === 0);
+    let g = to || this.at;
+    if (lost && state.now - lost.at < 14 && hypot(lost.x - f.x, lost.z - f.z) < 8) {
+      g = lost;
+      if (f.near()?.slot === 0) {
+        f.mx = f.mz = 0;
+        return f.pickup();
+      }
+    }
+    const D = hypot(g.x - f.x, g.z - f.z),
+      [x, z] = route(f.x, f.z, g.x, g.z),
+      there = D < 0.6,
+      /* standing in place: look out toward the other side */
+      head = there ? (attacking(f) ? 0 : Math.PI) : Math.atan2(-(x - f.x), -(z - f.z)),
+      off = wrap(head - f.yaw),
+      lim = min(5, f.turnCap()) * dt;
+    f.yaw += clamp(off, -lim, lim);
+    f.pitch = lerp(f.pitch, 0, 1 - Math.exp(-6 * dt));
+    f.mz = there ? 0 : clamp(Math.cos(off), 0, 1);
+    f.mx = 0;
+    f.sprint = D > 2.5 && abs(off) < 0.5;
+    /* held up by a crowd or a corner: step aside for a moment */
+    this.wasT = (this.wasT || 0) + dt;
+    if (this.wasT > 0.8) {
+      if (this.was && !there && D > 1.5 && hypot(f.x - this.was[0], f.z - this.was[1]) < 0.5) {
+        this.aside = state.now + 0.6;
+        this.turn = rnd() < 0.5 ? 1 : -1;
+      }
+      this.was = [f.x, f.z];
+      this.wasT = 0;
+    }
+    if (this.aside > state.now) {
+      f.mx = this.turn;
+      f.mz = 0.2;
+      f.sprint = false;
+    }
     this.spread();
   }
   /* throwing: javelins, throwing axes and mallets often, belt knives now and then, at someone out of

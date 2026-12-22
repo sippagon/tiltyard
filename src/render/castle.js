@@ -41,7 +41,9 @@ export function buildCastle(G, inst, put) {
     straw = mat('#d3ab52'),
     roof = mat('#6f4a44'),
     red = mat('#a3182a'),
-    blue = mat('#2b6cb0'),
+    /* the garrison's colour and the besiegers' */
+    ours = mat(map.attack ? '#a3182a' : '#2b6cb0'),
+    theirs = mat(map.attack ? '#2b6cb0' : '#a3182a'),
     cream = mat('#f2ead6'),
     gold = mat('#c79a3b');
   const still = new THREE.Group(),
@@ -89,7 +91,7 @@ export function buildCastle(G, inst, put) {
       const s = x > 0 ? 1 : -1;
       add(box(1.8, 2.5, 0.12), dark, s * 11, 1.25, w.z1 + 0.05);
       add(box(2.2, 0.3, 0.3), wood, s * 11, 2.6, w.z1 + 0.08);
-      add(box(1.3, 3, 0.06), blue, s * 8.4, 4.6, w.z1 + 0.05);
+      add(box(1.3, 3, 0.06), ours, s * 8.4, 4.6, w.z1 + 0.05);
       add(box(0.4, 1.9, 0.08), cream, s * 8.4, 4.7, w.z1 + 0.06);
     } else if (w.kind === 'tower') {
       wall(w.x0, w.x1, w.z0, w.z1, w.h);
@@ -99,7 +101,7 @@ export function buildCastle(G, inst, put) {
       for (const y of [3.2, 5.8]) add(box(0.22, 1.1, 0.08), dark, x, y, w.z1 + 0.01);
     } else if (w.kind === 'hall') {
       wall(w.x0, w.x1, w.z0, w.z1, w.h);
-      add(box(1.2, 2.8, 0.06), blue, x, 3.4, w.z1 + 0.05);
+      add(box(1.2, 2.8, 0.06), ours, x, 3.4, w.z1 + 0.05);
       add(box(0.36, 1.8, 0.08), cream, x, 3.5, w.z1 + 0.06);
     } else if (w.kind === 'column') {
       add(new THREE.CylinderGeometry(0.38, 0.42, w.h, 10), stone, x, w.h / 2, z);
@@ -165,11 +167,14 @@ export function buildCastle(G, inst, put) {
   /* the hall's roof beams; the thatch is gone, so the sun comes in */
   for (const z of [-39, -42, -45, -48, -51]) {
     add(box(28.4, 0.35, 0.35), dark, 0, 5.3, z);
-    for (const s of [-1, 1]) add(box(0.18, 2.6, 1.1), s > 0 ? blue : gold, s * 13.85, 3.6, z);
+    for (const s of [-1, 1]) add(box(0.18, 2.6, 1.1), s > 0 ? ours : gold, s * 13.85, 3.6, z);
   }
   /* the camp */
   const stripe = [
-    mat('#fff', { map: paintStripes('#a3182a', '#f2ead6', 100), side: THREE.DoubleSide }),
+    mat('#fff', {
+      map: paintStripes(map.attack ? '#2b6cb0' : '#a3182a', '#f2ead6', 100),
+      side: THREE.DoubleSide,
+    }),
     mat('#fff', { map: paintStripes('#d9a521', '#7c0f1f', 101), side: THREE.DoubleSide }),
   ];
   for (const [x, z, i] of [
@@ -191,7 +196,7 @@ export function buildCastle(G, inst, put) {
     [-14.6, 4],
   ]) {
     add(new THREE.CylinderGeometry(0.05, 0.07, 5, 6), wood, x, 2.5, z);
-    add(box(0.05, 2, 0.85), z > 10 ? red : blue, x, 3.7, z + 0.5);
+    add(box(0.05, 2, 0.85), z > 10 ? theirs : ours, x, 3.7, z + 0.5);
   }
   mergeRigid(still);
 
@@ -248,7 +253,7 @@ export function buildCastle(G, inst, put) {
         : [s * (14.8 + fxRnd() * 0.3), 5.5, lerp(-54, -11, fxRnd()), fxRnd() * 7],
     );
   }
-  const coats = ['#2b6cb0', '#24598f', '#f2ead6', '#4b6b3a'],
+  const coats = [...(map.attack ? ['#a3182a', '#86192a'] : ['#2b6cb0', '#24598f']), '#f2ead6', '#4b6b3a'],
     skin = ['#c98e68', '#e0ad86', '#8a5a3c', '#5d3b28'],
     bodies = inst(new THREE.CylinderGeometry(0.16, 0.27, 1.35, 7), mat('#fff'), N, (i, I) => {
       put(I, i, men[i][0], men[i][1] + 0.68, men[i][2]);

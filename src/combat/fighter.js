@@ -197,6 +197,7 @@ export class Fighter {
   maim(by, p, zone, w, k, haft) {
     if (
       zone !== 'body' ||
+      this.lord ||
       this.armless !== null ||
       this.hp <= -OVERKILL ||
       by.team === this.team ||
@@ -976,7 +977,7 @@ export class Fighter {
       this.bleed.t -= dt;
       if (this.bleed.t <= 0) this.die(this.bleed.by);
     }
-    if (FOES[T.foe].battle && this.calm > 7 && !this.dead && !this.bleed)
+    if (FOES[T.foe].battle && this.calm > 7 && !this.dead && !this.bleed && !this.lord)
       this.hp = min(this.maxHp, this.hp + 7 * dt);
     this.rip = max(0, this.rip - dt);
     this.dodgeCd -= dt;

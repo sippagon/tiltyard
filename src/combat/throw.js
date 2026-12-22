@@ -100,7 +100,7 @@ function meet(o, d) {
     const auto = d.state !== 'block';
     if (!auto) d.spend((w.throw / 3) * d.W.guard * (d.armless === null ? 1 : ONEARM));
     const spent = !auto && d.st <= 0;
-    if (spent && !d.W.item && !(FOES[T.foe].practice && d !== state.me)) {
+    if (spent && !d.W.item && !d.lord && !(FOES[T.foe].practice && d !== state.me)) {
       const n = n0 / 2,
         lost = d.W.n;
       d.calm = 0;

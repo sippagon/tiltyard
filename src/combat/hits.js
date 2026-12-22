@@ -154,8 +154,8 @@ export function strike(a, d, zone, p, haft) {
       d.vz += ((d.z - a.z) / l) * 1.5;
       /* no stamina left for the block: disarmed, as in Chivalry 2. Half the blow gets through and the
          swing carries on, so the attacker keeps the initiative. Fists cannot be knocked away, and the
-         practice partner keeps its sword; those only have their guard broken */
-      if (d.st <= 0 && !d.W.item && !(FOES[T.foe].practice && d !== state.me)) {
+         practice partner and the lord of the castle keep theirs; those only have their guard broken */
+      if (d.st <= 0 && !d.W.item && !d.lord && !(FOES[T.foe].practice && d !== state.me)) {
         const n = blow / 2,
           w = d.W.n;
         d.calm = 0;

@@ -3,6 +3,7 @@ import { state } from '../core/state.js';
 import { Brain } from '../ai/brain.js';
 import { Fighter } from '../combat/fighter.js';
 import { FOES } from '../combat/foes.js';
+import { muster, stepSiege, wait } from './siege.js';
 import { siegeMap } from './maps/siege.js';
 import { stepThrown } from '../combat/throw.js';
 import { GOAL, HP, WEAPONS } from '../combat/weapons.js';
@@ -47,11 +48,14 @@ export function newRound() {
   state.pend = [0, 0];
   /* the ground: a map, or a round yard. Drawn again only when it is another one */
   const R = L.battle ? 21 : 14,
-    was = state.map?.name ?? state.ARENA;
-  state.map = L.siege ? siegeMap() : null;
+    look = () => (state.map ? state.map.name + state.map.attack : state.ARENA),
+    was = look();
+  state.map = L.siege ? siegeMap(T.side === 'attack' ? 0 : 1) : null;
+  state.siege = null;
   state.ARENA = R;
-  if (state.scene && was !== (state.map?.name ?? R)) yard();
-  if (L.battle) {
+  if (state.scene && was !== look()) yard();
+  if (L.siege) muster();
+  else if (L.battle) {
     /* each side fields every class: [class, weapon] for the three allies after you, and the five foes */
     const gear = [
         ['knight', 'long'],
@@ -175,46 +179,23 @@ export function simStep(dt) {
   for (const b of state.brains) b.step(dt, war && ended ? null : b.pick(dt) || (war ? null : state.me));
   for (const f of state.fighters) f.step(dt);
   stepThrown(dt);
-  if (war) {
-    for (const f of state.fighters)
-      if (f.dead && !ended && state.now > f.back) {
-        const [x, z, yaw] = spot(f.team, f === state.me ? 2 : f.slot);
-        if (f === state.me) {
-          rearm(x, z, yaw);
-          $('banner').textContent = '';
-          closeKit();
-        } else f.respawn(x, z, yaw, [f.home, 'short']);
-      }
-    if (state.me.dead && !ended) $('banner').textContent = `Back in ${Math.ceil(state.me.back - state.now)}`;
-    if (!ended && max(...state.score) >= GOAL) {
-      const w = state.score[0] >= GOAL;
-      w ? T.wins++ : T.losses++;
-      save();
-      ended = state.now + 3.5;
-      state.matchOver = w ? 1 : -1;
-      state.cheer = 1;
-      $('banner').textContent = w ? 'Red wins' : 'Blue wins';
-    } else if (ended && state.now > ended) over();
+  if (state.siege) {
+    apart();
+    const won = ended ? null : stepSiege(dt, comeBack);
+    if (won !== null) decided(won === 0);
+    else if (state.me.dead && !ended) $('banner').textContent = `Back in ${Math.ceil(wait(state.me))}`;
+    else if (ended && state.now > ended) over();
     return;
   }
-  for (let i = 0; i < state.fighters.length; i++)
-    for (let j = i + 1; j < state.fighters.length; j++) {
-      const a = state.fighters[i],
-        b = state.fighters[j];
-      if (a.dead || b.dead) continue;
-      let dx = b.x - a.x,
-        dz = b.z - a.z,
-        l = hypot(dx, dz) || 0.01,
-        o = 0.85 - l;
-      if (o > 0) {
-        dx *= o / l / 2;
-        dz *= o / l / 2;
-        a.x -= dx;
-        a.z -= dz;
-        b.x += dx;
-        b.z += dz;
-      }
-    }
+  if (war) {
+    for (const f of state.fighters)
+      if (f.dead && !ended && state.now > f.back) comeBack(f, ...spot(f.team, f === state.me ? 2 : f.slot));
+    if (state.me.dead && !ended) $('banner').textContent = `Back in ${Math.ceil(state.me.back - state.now)}`;
+    if (!ended && max(...state.score) >= GOAL) decided(state.score[0] >= GOAL);
+    else if (ended && state.now > ended) over();
+    return;
+  }
+  apart();
   if (FOES[T.foe].practice)
     for (const f of state.fighters)
       if (f.hp < 50) {
@@ -233,6 +214,43 @@ export function simStep(dt) {
       }, 1300);
     }
   }
+}
+/* a fallen fighter back into a team fight */
+function comeBack(f, x, z, yaw) {
+  if (f !== state.me) return f.respawn(x, z, yaw, [f.home, 'short']);
+  rearm(x, z, yaw);
+  $('banner').textContent = '';
+  closeKit();
+}
+/* a team fight is decided */
+function decided(red) {
+  red ? T.wins++ : T.losses++;
+  save();
+  ended = state.now + 3.5;
+  state.matchOver = red ? 1 : -1;
+  state.cheer = 1;
+  $('banner').textContent = red ? 'Red wins' : 'Blue wins';
+}
+/* nobody stands inside anybody else */
+function apart() {
+  for (let i = 0; i < state.fighters.length; i++)
+    for (let j = i + 1; j < state.fighters.length; j++) {
+      const a = state.fighters[i],
+        b = state.fighters[j];
+      if (a.dead || b.dead) continue;
+      let dx = b.x - a.x,
+        dz = b.z - a.z,
+        l = hypot(dx, dz) || 0.01,
+        o = 0.85 - l;
+      if (o > 0) {
+        dx *= o / l / 2;
+        dz *= o / l / 2;
+        a.x -= dx;
+        a.z -= dz;
+        b.x += dx;
+        b.z += dz;
+      }
+    }
 }
 /* duels and outnumbered fights: first to WINS rounds takes the match */
 function finish(w) {

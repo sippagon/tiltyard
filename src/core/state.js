@@ -1,6 +1,8 @@
 /* Shared mutable game state. Everything that more than one module reads and writes lives here. */
 export const state = {
   ARENA: 10.6, // core/state: radius of the round yard
+  siege: null, // game/siege: the state of the castle siege, or null in other modes
+  said: [], // game/siege: what happened to the objectives, for ui/siegehud
   map: null, // game/match: the map being fought over (game/maps), or null for the round yard
   arrows: [], // core/state
   thrown: [], // core/state: weapons in the air (combat/throw.js)

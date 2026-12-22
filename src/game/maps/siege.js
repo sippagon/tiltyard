@@ -7,9 +7,11 @@
 const both = (w) => [w, { ...w, x0: -w.x1, x1: -w.x0 }];
 export const RAM = { from: 41, to: -3.9, back: 4, w: 1.1, l: 2.4 };
 
-export function siegeMap() {
+/* attack: which team attacks, 0 (red, yours) or 1. The camp and the castle fly their colours */
+export function siegeMap(attack) {
   return {
     name: 'siege',
+    attack,
     bounds: { x0: -14, x1: 14, z0: -55, z1: 56 },
     /* past here the sides are castle walls, not a fence */
     keep: -8,
