@@ -1385,6 +1385,9 @@ export const GOAL = 30,
   DISARM = 0.5,
   PICKUP = 0.6,
   PICKR = 1.1,
+  /* refilling arrows at a supply crate: seconds, and how near its middle to stand */
+  RESTOCK = 1,
+  CRATER = 1.5,
   /* stamina a throw costs (Chivalry 2: 17.5) */
   THROW = 17.5,
   /* losing an arm. A blow to the body that kills by no more than OVERKILL takes the arm instead and

@@ -4,7 +4,8 @@ export const state = {
   siege: null, // game/siege: the state of the castle siege, or null in other modes
   said: [], // game/siege: what happened to the objectives, for ui/siegehud
   map: null, // game/match: the map being fought over (game/maps), or null for the round yard
-  arrows: [], // core/state
+  arrows: [],
+  crates: [], // core/state
   thrown: [], // core/state: weapons in the air (combat/throw.js)
   kit: false, // ui/quickkit: the loadout panel is open over the fight
   drops: [], // core/state: weapons on the ground, { f, slot, w, x0, z0, x, z, yaw, at }

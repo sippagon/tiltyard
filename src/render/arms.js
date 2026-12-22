@@ -35,6 +35,23 @@ export function quiverGeo() {
   }
   return mergeGeometries(g).rotateZ(-0.5).translate(0.03, 0.34, 0.19);
 }
+/* a supply crate, 1.2 by 0.8 and 0.8 high, with bundles of arrows standing in it */
+export function crateGeo() {
+  const box = (w, h, d, x, y, z, c) => part(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c),
+    g = [box(1.12, 0.62, 0.72, 0, 0.34, 0, '#8a6238'), box(1.0, 0.02, 0.6, 0, 0.66, 0, '#3d2a1b')];
+  for (const y of [0.12, 0.6]) g.push(box(1.2, 0.09, 0.8, 0, y, 0, '#5f4026'));
+  for (const s of [-1, 1])
+    for (const t of [-1, 1]) g.push(box(0.09, 0.7, 0.09, s * 0.56, 0.35, t * 0.36, '#5f4026'));
+  for (const s of [-1, 0, 1])
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.05 + s,
+        x = s * 0.33 + 0.07 * Math.cos(a),
+        z = 0.07 * Math.sin(a) + s * 0.05;
+      g.push(part(new THREE.CylinderGeometry(0.008, 0.008, 0.42, 4).translate(x, 0.84, z), '#c9a36a'));
+      g.push(box(0.05, 0.13, 0.006, x, 0.99, z, i % 2 ? '#f2ead6' : '#a3182a'));
+    }
+  return mergeGeometries(g);
+}
 export function arrowGeo() {
   const vane = (a) =>
     part(new THREE.BoxGeometry(0.042, 0.11, 0.003).translate(0, 0.08 - ARROW, 0).rotateY(a), '#f2ead6');

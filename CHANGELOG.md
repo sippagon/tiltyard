@@ -8,6 +8,8 @@
   right button looks closer. Arrows drop with distance, stagger, and are stopped only by a raised shield.
   Holding a full draw tires you and the aim itself wanders, with no hidden spread. In third person the
   crosshair is true at any distance while you carry a bow.
+- **Supply crates** in the team battle and the siege refill your arrows: stand still beside one for a second
+  (G). Either side may use any of them. Duels have none.
 - **Crossbow:** always loaded for the first shot, never tires you, and hits hardest, with extra against Knights
   and Footmen. Reloading takes 2 seconds standing still, and a hit stops it.
 - **Castle siege,** modelled on Chivalry 2's Team Objective: 8 v 8, attack or defend. Push the ram to the

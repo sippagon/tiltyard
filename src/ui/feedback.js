@@ -282,7 +282,12 @@ export function react() {
     if (e.type === 'bend') hiss(240, 620, 0.5, 0.12, 3);
     if (e.type === 'dry') {
       hiss(900, 500, 0.08, 0.2);
-      if (mine) icon('bad', 'Out of arrows');
+      if (mine) icon('bad', state.crates.length ? 'Out of arrows: find a supply crate' : 'Out of arrows');
+    }
+    if (e.type === 'restock') {
+      hiss(1500, 3200, 0.2, 0.22);
+      thud(0.15);
+      if (mine) say('Arrows refilled');
     }
     if (e.type === 'reload') {
       hiss(500, 300, 0.2, 0.2);

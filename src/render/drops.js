@@ -3,7 +3,7 @@ import { state } from '../core/state.js';
 import { PI, clamp, lerp, sin } from '../core/util.js';
 import { WEAPONS, flies } from '../combat/weapons.js';
 import { STEP } from './interp.js';
-import { arrowGeo, buildArms } from './arms.js';
+import { arrowGeo, buildArms, crateGeo } from './arms.js';
 import { paintMat } from './body.js';
 import { mergeRigid } from './model.js';
 import { mat } from './scene.js';
@@ -139,9 +139,42 @@ function drawArrows() {
   quills.visible = n > 0;
   quills.instanceMatrix.needsUpdate = true;
 }
+/* supply crates, with a gold marker over each while you are running out of arrows */
+let boxes, laid;
+const tips = [];
+function drawCrates() {
+  const C = state.crates;
+  if (!boxes) {
+    if (!C.length) return;
+    boxes = new THREE.InstancedMesh(crateGeo(), paintMat(), 8);
+    boxes.castShadow = boxes.receiveShadow = true;
+    boxes.frustumCulled = false;
+  }
+  if (boxes.parent !== state.scene) state.scene.add(boxes);
+  if (laid !== C) {
+    laid = C;
+    boxes.count = C.length;
+    boxes.visible = C.length > 0;
+    C.forEach((c, i) => boxes.setMatrixAt(i, place.makeTranslation(c.x, 0, c.z)));
+    boxes.instanceMatrix.needsUpdate = true;
+  }
+  const me = state.me,
+    low = !me.dead && me.ammo <= (WEAPONS[me.slots[0]].ammo || -4) / 4;
+  C.forEach((c, i) => {
+    if (!tips[i]) {
+      marker ??= new THREE.MeshBasicMaterial({ color: '#ffcb45', toneMapped: false });
+      tips[i] = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 4), marker);
+      tips[i].rotation.x = PI;
+      state.scene.add(tips[i]);
+    }
+    tips[i].position.set(c.x, 1.75 + 0.08 * sin(state.now * 4), c.z);
+  });
+  tips.forEach((o, i) => (o.visible = low && i < C.length));
+}
 export function drawDrops() {
   drawThrown();
   drawArrows();
+  drawCrates();
   for (const [d, g] of shown)
     if (!state.drops.includes(d) && !state.thrown.includes(d)) {
       remove(g);

@@ -42,7 +42,7 @@ export const BN = [
   ['bandage', 'Bandage'],
   ['throw', 'Throw your weapon (hold to aim)'],
   ['knife', 'Throwing knife (hold to aim)'],
-  ['pickup', 'Pick up your weapon'],
+  ['pickup', 'Pick up your weapon, refill arrows'],
   ['kit', 'Change loadout during a fight'],
   ['view', 'First or third person'],
 ];

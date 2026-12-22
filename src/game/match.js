@@ -59,6 +59,14 @@ export function newRound() {
   state.map = L.siege ? siegeMap(T.side === 'attack' ? 0 : 1) : null;
   state.siege = null;
   state.ARENA = R;
+  /* supply crates: a map says where; in the round battle one stands by the fence behind each side */
+  state.crates = state.map
+    ? state.map.walls
+        .filter((w) => w.kind === 'crate')
+        .map((w) => ({ x: (w.x0 + w.x1) / 2, z: (w.z0 + w.z1) / 2 }))
+    : L.battle
+      ? [1, -1].map((s) => ({ x: 0, z: s * (R + 0.5) }))
+      : [];
   if (state.scene && was !== look()) yard();
   if (L.siege) muster();
   else if (L.battle) {

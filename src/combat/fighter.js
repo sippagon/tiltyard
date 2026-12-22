@@ -30,6 +30,8 @@ import {
   HP,
   OVERKILL,
   PICKR,
+  CRATER,
+  RESTOCK,
   PICKUP,
   STEADY,
   STUMP,
@@ -152,7 +154,7 @@ export class Fighter {
   /* weapon slots: the main weapon and a sidearm. Switching takes a moment and only works when you are not swinging */
   swap(i) {
     if (!this.has(i) || (this.slot === i && !this.W.item)) return;
-    if (!['idle', 'block', 'lock', 'draw', 'reload'].includes(this.state)) return;
+    if (!['idle', 'block', 'lock', 'draw', 'reload', 'restock'].includes(this.state)) return;
     this.slot = i;
     this.w = this.slots[i];
     this.hold = false;
@@ -303,12 +305,26 @@ export class Fighter {
   get guards() {
     return this.wantBlock && !this.W.bow;
   }
-  /* pick it up: takes PICKUP seconds, and a hit or a block stops it */
+  /* the supply crate within reach, for someone short of arrows. Anyone may use any crate */
+  crate() {
+    if (!(this.ammo < (WEAPONS[this.slots[0]].ammo || 0))) return;
+    return state.crates.find((c) => hypot(c.x - this.x, c.z - this.z) < CRATER);
+  }
+  /* what the pick up key would do here: 'crate', 'drop' or nothing. The nearer of the two */
+  reachable() {
+    const c = this.crate(),
+      d = this.near(),
+      far = (o) => (o ? hypot(o.x - this.x, o.z - this.z) : Infinity);
+    return !c && !d ? null : far(c) < far(d) ? 'crate' : 'drop';
+  }
+  /* pick it up: takes PICKUP seconds, or RESTOCK standing still at a crate. A hit or a block stops it */
   pickup() {
-    if (!['idle', 'block', 'lock'].includes(this.state) || !this.near()) return;
+    const what = this.reachable();
+    if (!['idle', 'block', 'lock'].includes(this.state) || !what) return;
     this.wantBlock = false;
     this.hold = false;
-    this.set('pickup', PICKUP);
+    if (what === 'crate') this.set('restock', RESTOCK);
+    else this.set('pickup', PICKUP);
   }
   /* bandage: one per life. Takes BANDAGE seconds with the weapon lowered; a hit or a block stops it. Then heals HEAL over HEALT seconds, until you are hit */
   bandage() {
@@ -487,7 +503,7 @@ export class Fighter {
     });
   }
   feint(block) {
-    if (this.state === 'draw' || this.state === 'aim' || this.state === 'reload') {
+    if (['draw', 'aim', 'reload', 'restock'].includes(this.state)) {
       this.hold = false;
       this.set('lock', 0.12);
       return;
@@ -670,7 +686,7 @@ export class Fighter {
         IDLE,
         ease(clamp((this.t - 0.2) / 0.2, 0, 1)),
       );
-    } else if (st === 'pickup') {
+    } else if (st === 'pickup' || st === 'restock') {
       /* reach down, then come back up */
       const q2 = this.t / this.dur;
       this.pose = blend(this.from, [0.3, 0.5, 0.5, 0.2, -0.6, 0.77], ease(min(1, q2 / 0.6)));
@@ -914,7 +930,7 @@ export class Fighter {
       hz = 0.14;
       dip = 0.1;
       st = 0.28;
-    } else if (s === 'pickup') {
+    } else if (s === 'pickup' || s === 'restock') {
       v = 14;
       ln = 0.6;
       dip = 0.3;
@@ -1125,6 +1141,16 @@ export class Fighter {
         this.spend(12 * dt);
         if (this.st <= THROW) this.wantThrow = false;
       }
+    } else if (s === 'restock') {
+      if (this.guards) this.set('block');
+      else if (!this.crate()) this.set('idle');
+      else if (this.t >= this.dur) {
+        this.ammo = WEAPONS[this.slots[0]].ammo;
+        this.set('idle');
+        emit('restock', {
+          f: this,
+        });
+      }
     } else if (s === 'pickup') {
       const d = this.near();
       if (this.guards) this.set('block');
@@ -1188,9 +1214,18 @@ export class Fighter {
       if (
         this.sprint &&
         mz > 0.5 &&
-        !['block', 'recovery', 'flinch', 'draw', 'bandage', 'pickup', 'aim', 'toss', 'reload'].includes(
-          this.state,
-        )
+        ![
+          'block',
+          'recovery',
+          'flinch',
+          'draw',
+          'bandage',
+          'pickup',
+          'aim',
+          'toss',
+          'reload',
+          'restock',
+        ].includes(this.state)
       )
         v = 4.9;
       v *=
@@ -1208,6 +1243,7 @@ export class Fighter {
           jab: 0.7,
           draw: 0.5,
           reload: 0,
+          restock: 0,
         }[this.state] ?? 1;
       v *= (1 - 0.45 * this.crouch) * this.W.mv * (this.C.speed / 100);
       let MX = mx,

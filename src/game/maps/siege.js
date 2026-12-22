@@ -5,6 +5,8 @@
    doorways; everything else it walks round. */
 
 const both = (w) => [w, { ...w, x0: -w.x1, x1: -w.x0 }];
+/* a supply crate, for refilling arrows, with its middle at (x, z) */
+const crate = (x, z) => ({ x0: x - 0.6, x1: x + 0.6, z0: z - 0.4, z1: z + 0.4, h: 0.8, kind: 'crate' });
 export const RAM = { from: 41, to: -3.9, back: 4, w: 1.1, l: 2.4 };
 
 /* attack: which team attacks, 0 (red, yours) or 1. The camp and the castle fly their colours */
@@ -33,6 +35,13 @@ export function siegeMap(attack) {
       { x0: 9.2, x1: 10.8, z0: -15.8, z1: -14.2, h: 1, kind: 'well' },
       { x0: -13.4, x1: -10.6, z0: -24, z1: -20.5, h: 1.9, kind: 'stall' },
       { x0: 10.6, x1: 13.4, z0: -29.5, z1: -26, h: 1.9, kind: 'stall' },
+      /* one near where each side comes in, by stage: attackers, then defenders */
+      crate(12, 49),
+      crate(4.8, -3.8),
+      crate(12.5, 14),
+      crate(-12.5, -34.6),
+      crate(12.5, -10.2),
+      crate(7.4, -54.2),
       { x0: -RAM.w, x1: RAM.w, z0: RAM.from - RAM.l, z1: RAM.from + RAM.l, h: 1.9, ram: true, kind: 'ram' },
     ],
     /* z of each doorway, half the width a body can use, and how far to stand clear of it on each side */

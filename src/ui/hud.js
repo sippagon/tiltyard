@@ -45,6 +45,7 @@ const PH = {
   bandage: ['#7ee08a', 'Bandaging'],
   swap: ['#c9c2bb', 'Switching'],
   pickup: ['#7ee08a', 'Picking up'],
+  restock: ['#7ee08a', 'Refilling arrows'],
   aim: ['#ffcb45', 'Drawing back'],
   draw: ['#ffcb45', 'Drawing'],
   reload: ['#7ee08a', 'Reloading'],
@@ -113,6 +114,7 @@ export function hud() {
             ? 1
             : state.me.state === 'bandage' ||
                 state.me.state === 'pickup' ||
+                state.me.state === 'restock' ||
                 state.me.state === 'aim' ||
                 state.me.state === 'draw' ||
                 state.me.state === 'reload'
@@ -139,9 +141,11 @@ export function hud() {
     hud.sl = sl;
     $('slots').innerHTML = sl;
   }
-  /* standing over your dropped weapon */
-  const dr = state.me.dead || state.me.state === 'pickup' ? null : state.me.near(),
-    pk = dr ? `<b>${keyName(state.BIND.pickup[0] || '')}</b>Pick up ${WEAPONS[dr.w].n.toLowerCase()}` : '';
+  /* standing over your dropped weapon, or at a supply crate */
+  const dr = state.me.dead || ['pickup', 'restock'].includes(state.me.state) ? null : state.me.reachable(),
+    pk = dr
+      ? `<b>${keyName(state.BIND.pickup[0] || '')}</b>${dr === 'crate' ? 'Refill arrows' : `Pick up ${WEAPONS[state.me.near().w].n.toLowerCase()}`}`
+      : '';
   if (pk !== hud.pk) {
     hud.pk = pk;
     $('pickhint').innerHTML = pk;
