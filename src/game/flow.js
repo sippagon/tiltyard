@@ -18,6 +18,8 @@ export function play(fresh) {
   for (const k in keys) keys[k] = false;
   state.held = null;
   state.me.hold = state.me.wantBlock = false;
+  /* a throw held when the game paused is called off: its key may have been let go meanwhile */
+  if (state.me.state === 'aim') state.me.feint();
   moves();
   $('menu').hidden = true;
   $('hud').hidden = false;
