@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { state } from '../core/state.js';
 import { $, PI, abs, cos, max, min, fxRnd, sin } from '../core/util.js';
 import { buildCastle } from './castle.js';
+import { buildVillage } from './village.js';
 import { paintGround, paintSky, paintStone, paintStripes } from './paint.js';
 
 /* ---------- Scene ---------- */
@@ -126,7 +127,7 @@ export function followSun() {
   sunL.target.position.set(x, 0, z);
   sunL.position.set(x + SUN[0], SUN[1], z + SUN[2]);
 }
-/* build the ground being fought over: the map's castle, or the round yard with its fence, crowd,
+/* build the ground being fought over: the map's castle or village, or the round yard with its fence, crowd,
    tents and distant castle, sized to the arena */
 export function yard() {
   if (yardG) {
@@ -165,7 +166,7 @@ export function yard() {
   const put = (I, i, x, y, z, ry = 0, s = [1, 1, 1], rx = 0, rz = 0) =>
     I.setMatrixAt(i, M.compose(V(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), V(...s)));
   if (state.map) {
-    state.crowd = buildCastle(yardG, inst, put);
+    state.crowd = (state.map.name === 'village' ? buildVillage : buildCastle)(yardG, inst, put);
     return;
   }
   const wood = mat('#7b5532');

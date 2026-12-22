@@ -33,7 +33,7 @@ initControls();
 initMenu();
 initKit();
 
-const VERSION = '0.0.1 Alpha';
+const VERSION = '0.0.2 Alpha';
 /* start the 3D view, then the frame loop. window.__hold keeps the loop stopped (used by tests) */
 try {
   init3D();

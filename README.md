@@ -5,7 +5,7 @@ in a 5 v 5 team battle against AI knights, using slashes, overheads, stabs, fein
 counters, kicks and jabs. It is built with [three.js](https://threejs.org/). Fonts are self-hosted
 and all sound is synthesised in code, so the game makes no third-party requests.
 
-Version 0.0.1 Alpha.
+Version 0.0.2 Alpha.
 
 ## Getting started
 
@@ -57,15 +57,18 @@ src/
   game/
     match.js            rounds, spawning, the per-tick simulation step
     world.js            the ground's shape: edges, walls, sight lines, ways round
-    maps/siege.js       the castle siege's map, as data
-    siege.js            the castle siege: objectives, clock, respawns, where the AI goes
+    maps/castle.js      the castle siege's map, as data
+    maps/village.js     the village raid's map, as data
+    siege.js            team objectives on any map: goals, clock, respawns, where the AI goes
     loop.js             fixed-step loop (advance) and requestAnimationFrame (frame)
     flow.js             play, pause and match-over transitions
     lessons.js          training mode lessons
   audio/sound.js        Web Audio synthesis (clangs, thuds, grunts)
   render/
     scene.js            renderer, lighting, arena, crowd, particles
+    build.js            pieces the maps share: stone, carts, fences, doors, onlookers
     castle.js           the castle siege's scenery, ram and doors
+    village.js          the village raid's scenery, wagon, gate and fires
     model.js            posing the fighters: limb solving, weapons, severed parts, sword trails
     body.js             the bodies: helms, armour, limbs and cloth, one set per class
     gore.js             blood drops, stains, pools and severed parts lying about
@@ -80,7 +83,7 @@ src/
     controls.js         key rebinding screen
     hud.js              in-match HUD
     quickkit.js         changing class and weapons during a fight
-    siegehud.js         the castle siege's panel, marker and messages
+    siegehud.js         the team objective panel, marker and messages
     feedback.js         turns game events into sound, particles and on-screen messages
   input/
     bindings.js         default key bindings, saved bindings, key names
@@ -125,15 +128,23 @@ crossbow. Sway moves the real aim, so arrows go where the crosshair is. Supply c
 `crate` boxes in a map, or two by the fence in the team battle. The numbers and the balance behind them are in
 [docs/research/chivalry2-archery.md](docs/research/chivalry2-archery.md).
 
-## Castle siege
+## Team objective
+
+Two maps: the castle siege (ram, courtyard, lord) and the village raid (burn three barns, take the bridge, haul
+the gold wagon away), chosen under Play.
 
 Chivalry 2's Team Objective gives one side a series of objectives against the clock. Its timings are not
-published, so all of ours are in `RULES` in `game/siege.js`, tuned on computer-only matches: in 40 of them the attackers won 20, and matches took 3½ to 10 minutes (7 is typical).
+published, so all of ours are in `RULES` in `game/siege.js`, tuned on computer-only matches: on each map the attackers won 20 of 40. Castle matches took 3½ to 10 minutes (7 is typical), village ones 3 to 8½ (6 is typical).
+How the village was tuned is in [docs/research/chivalry2-coxwell.md](docs/research/chivalry2-coxwell.md).
 
 - `game/world.js` answers every question about the ground: may I stand here (`confine`), is there a wall
   between (`blocked`), how far to the wall (`reach`), which way round (`route`). With `state.map` null it is
   the round yard, with exactly the old arithmetic.
-- `game/maps/siege.js` is the map as data; `render/castle.js` draws it.
+- `game/maps/castle.js` and `game/maps/village.js` are the maps as data; `render/castle.js` and
+  `render/village.js` draw them. A map lists its `goals`, one for each stage: `ram`, `ring`, `lord`, `burn` or `haul`.
+- To add a map: write the data, a scene, its words in `TEXT` (`ui/siegehud.js`) and its clock and respawn times in
+  `RULES`, then list it in `MAPS` (`ui/menu.js`), `newRound` (`game/match.js`) and `core/settings.js`.
+- A wall of height 0 is water: it stops feet, not sight or arrows.
 - `game/siege.js` runs the match in `state.siege` and says where computer fighters go (`post`) and whom they
   bother with (`cares`). `Brain.march` takes them there; near an enemy the usual fighting code takes over.
 - `ui/siegehud.js` draws the panel and marker and announces what `state.said` reports.

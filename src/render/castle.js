@@ -1,37 +1,30 @@
 import * as THREE from 'three';
 import { state } from '../core/state.js';
-import { PI, clamp, cos, ease, fxRnd, lerp, max, min, sin } from '../core/util.js';
-import { RAM } from '../game/maps/siege.js';
+import { PI, clamp, ease, fxRnd, lerp, max, min, sin } from '../core/util.js';
+import { RAM } from '../game/maps/castle.js';
+import {
+  block,
+  box,
+  circle,
+  country,
+  fence,
+  ground,
+  leaves,
+  onlookers,
+  piece,
+  prop,
+  swing,
+} from './build.js';
 import { mergeRigid } from './model.js';
 import { paintLane, paintStone, paintStripes } from './paint.js';
 import { mat } from './scene.js';
 
-/* Draws the castle siege (game/maps/siege.js) into the group G: road and camp, curtain wall and gate,
+/* Draws the castle siege (game/maps/castle.js) into the group G: road and camp, curtain wall and gate,
    courtyard, great hall. What stands still is merged by material, so the whole castle costs a few
    dozen draw calls. Returns what moves: tick(t) places the ram, the doors and the ring. */
 
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-/* a stone block whose courses keep their size however big it is */
-function block(w, h, d) {
-  const g = box(w, h, d),
-    uv = g.attributes.uv,
-    S = 4.5;
-  [
-    [d, h],
-    [d, h],
-    [w, d],
-    [w, d],
-    [w, h],
-    [w, h],
-  ].forEach(([a, b], f) => {
-    for (let i = f * 4; i < f * 4 + 4; i++) uv.setXY(i, (uv.getX(i) * a) / S, (uv.getY(i) * b) / S);
-  });
-  return g;
-}
-
 export function buildCastle(G, inst, put) {
   const map = state.map,
-    B = map.bounds,
     st = paintStone();
   st.wrapS = st.wrapT = THREE.RepeatWrapping;
   const stone = mat('#fff', { map: st }),
@@ -47,21 +40,10 @@ export function buildCastle(G, inst, put) {
     cream = mat('#f2ead6'),
     gold = mat('#c79a3b');
   const still = new THREE.Group(),
-    add = (g, m, x, y, z, ry = 0, rx = 0, rz = 0, to = still) => {
-      const o = new THREE.Mesh(g, m);
-      o.position.set(x, y, z);
-      o.rotation.set(rx, ry, rz);
-      o.castShadow = o.receiveShadow = true;
-      to.add(o);
-      return o;
-    };
+    add = (g, m, x, y, z, ry = 0, rx = 0, rz = 0, to = still) => piece(to, g, m, x, y, z, ry, rx, rz);
   G.add(still);
   /* the ground */
-  const lane = new THREE.Mesh(new THREE.PlaneGeometry(44, 120), mat('#fff', { map: paintLane() }));
-  lane.rotation.x = -PI / 2;
-  lane.position.set(0, 0, 0.5);
-  lane.receiveShadow = true;
-  G.add(lane);
+  ground(G, paintLane());
 
   const merlons = [],
     crest = (x0, x1, z0, z1, y) => {
@@ -115,29 +97,7 @@ export function buildCastle(G, inst, put) {
         add(box(0.16, 0.95, D), wood, x + s * (W / 2 - 0.08), 0.47, z);
         add(new THREE.IcosahedronGeometry(0.13, 1), gold, x + s * (W / 2 - 0.1), 2.4, w.z0 + 0.1);
       }
-    } else if (w.kind === 'cart') {
-      add(box(W, 0.35, D * 0.8), wood, x, 0.72, z);
-      add(box(W, 0.3, 0.08), dark, x, 1, z - D * 0.38);
-      add(box(W, 0.3, 0.08), dark, x, 1, z + D * 0.38);
-      for (const s of [-1, 1])
-        add(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 12), dark, x + 0.3, 0.5, z + s * D * 0.45, 0, PI / 2);
-      add(box(1, 0.4, 0.8), straw, x - 0.3, 1.05, z, 0.2);
-    } else if (w.kind === 'hay') {
-      add(box(W, 0.6, D), straw, x, 0.3, z);
-      add(box(W * 0.7, 0.6, D * 0.8), straw, x + 0.1, 0.88, z, 0.25);
-    } else if (w.kind === 'well') {
-      add(new THREE.CylinderGeometry(0.85, 0.9, 1, 12), stone, x, 0.5, z);
-      add(new THREE.CylinderGeometry(0.62, 0.62, 0.05, 12), dark, x, 1, z);
-      for (const s of [-1, 1]) add(box(0.12, 2.3, 0.12), wood, x + s * 0.72, 1.15, z);
-      add(new THREE.CylinderGeometry(0.1, 0.1, 1.5, 7), wood, x, 1.9, z, 0, 0, PI / 2);
-      add(new THREE.ConeGeometry(1.25, 0.8, 4), roof, x, 2.6, z, PI / 4);
-    } else if (w.kind === 'stall') {
-      add(box(W * 0.8, 0.9, D * 0.8), wood, x, 0.45, z);
-      for (const a of [-1, 1])
-        for (const b of [-1, 1])
-          add(box(0.1, 2.3, 0.1), dark, x + a * (W / 2 - 0.1), 1.15, z + b * (D / 2 - 0.1));
-      add(box(W + 0.3, 0.08, D + 0.3), x < 0 ? red : cream, x, 2.35, z, 0, 0, x < 0 ? 0.12 : -0.12);
-    }
+    } else prop(w, add, { stone, wood, dark, straw, roof, red, cream });
   }
   /* over the gate and the hall door */
   wall(-2.7, 2.7, -9.5, -6.5, 1.9, 4.6);
@@ -211,37 +171,8 @@ export function buildCastle(G, inst, put) {
   const posts = [];
   for (let z = -4; z < 56.6; z += 0.62) posts.push([-14.7, z], [14.7, z]);
   for (let x = -14.4; x < 14.6; x += 0.62) posts.push([x, 56.7]);
-  inst(
-    new THREE.CylinderGeometry(0.02, 0.12, 1.5, 5),
-    wood,
-    posts.length,
-    (i, I) =>
-      put(I, i, posts[i][0], 0.7, posts[i][1], 0, [1, 0.85 + fxRnd() * 0.3, 1], 0, (fxRnd() - 0.5) * 0.2),
-    1,
-  );
-  inst(new THREE.ConeGeometry(1.7, 6, 7), mat('#4f6136'), 90, (i, I) => {
-    const s = 0.8 + fxRnd() * 0.9,
-      e = i % 2 ? 1 : -1;
-    put(I, i, e * (24 + fxRnd() * 34), 3 * s, lerp(-60, 80, fxRnd()), fxRnd() * 6, [s, s, s]);
-  });
-  const hills = new THREE.Group();
-  G.add(hills);
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * PI * 2 + 0.3,
-      o = add(
-        new THREE.IcosahedronGeometry(28, 1),
-        (hills.m ??= mat('#7f8a55')),
-        cos(a) * 135,
-        -11,
-        sin(a) * 135,
-        0,
-        0,
-        0,
-        hills,
-      );
-    o.scale.y = 0.7;
-    o.castShadow = false;
-  }
+  fence(inst, put, wood, posts);
+  country(G, inst, put);
   /* the garrison looks on from the walls */
   const N = 44,
     men = [];
@@ -253,16 +184,11 @@ export function buildCastle(G, inst, put) {
         : [s * (14.8 + fxRnd() * 0.3), 5.5, lerp(-54, -11, fxRnd()), fxRnd() * 7],
     );
   }
-  const coats = [...(map.attack ? ['#a3182a', '#86192a'] : ['#2b6cb0', '#24598f']), '#f2ead6', '#4b6b3a'],
-    skin = ['#c98e68', '#e0ad86', '#8a5a3c', '#5d3b28'],
-    bodies = inst(new THREE.CylinderGeometry(0.16, 0.27, 1.35, 7), mat('#fff'), N, (i, I) => {
-      put(I, i, men[i][0], men[i][1] + 0.68, men[i][2]);
-      I.setColorAt(i, new THREE.Color(coats[(fxRnd() * 4) | 0]));
-    }),
-    heads = inst(new THREE.IcosahedronGeometry(0.16, 1), mat('#fff'), N, (i, I) => {
-      put(I, i, men[i][0], men[i][1] + 1.5, men[i][2]);
-      I.setColorAt(i, new THREE.Color(skin[(fxRnd() * 4) | 0]));
-    });
+  const bob = onlookers(inst, put, men, [
+    ...(map.attack ? ['#a3182a', '#86192a'] : ['#2b6cb0', '#24598f']),
+    '#f2ead6',
+    '#4b6b3a',
+  ]);
 
   /* the ram: a roofed cart with a great log slung under it */
   const ram = new THREE.Group(),
@@ -301,35 +227,15 @@ export function buildCastle(G, inst, put) {
   G.add(ram);
 
   /* doors: two leaves each. The gate is beaten flat, the hall's swing open */
-  const leaves = (z, w, h) =>
-    [-1, 1].map((s) => {
-      const p = new THREE.Group(),
-        inn = new THREE.Group();
-      p.position.set(s * w, 0, z);
-      add(box(w, h, 0.26), wood, (-s * w) / 2, h / 2, 0, 0, 0, 0, inn);
-      for (const y of [0.25, 0.5, 0.78])
-        add(box(w - 0.05, 0.2, 0.32), iron, (-s * w) / 2, h * y, 0, 0, 0, 0, inn);
-      mergeRigid(inn);
-      p.add(inn);
-      G.add(p);
-      return p;
-    });
-  const gate = leaves(-8, 2.6, 4.6),
-    hall = leaves(-36, 2, 4),
-    ringM = new THREE.MeshBasicMaterial({ color: '#f2ead6', toneMapped: false, transparent: true }),
-    ring = new THREE.Mesh(new THREE.RingGeometry(map.ring.r - 0.16, map.ring.r, 64), ringM);
-  ring.rotation.x = -PI / 2;
-  ring.position.set(map.ring.x, 0.025, map.ring.z);
-  /* drawn from the first frame on, unseen: its shader is then ready, with no hitch when it appears */
-  ring.frustumCulled = false;
-  ringM.depthWrite = false;
-  G.add(ring);
+  const gate = leaves(G, -8, 2.6, 4.6, wood, iron),
+    hall = leaves(G, -36, 2, 4, wood, iron),
+    ringM = circle(G, map.ring);
 
   const M = new THREE.Color();
   return {
     tick(t) {
       const m = state.map;
-      if (!m) return;
+      if (!m?.lord) return;
       const R = m.walls.find((w) => w.ram),
         z = (R.z0 + R.z1) / 2,
         g = m.walls.find((w) => w.kind === 'gate'),
@@ -347,17 +253,11 @@ export function buildCastle(G, inst, put) {
         p.rotation.y = (i ? -1 : 1) * gk * 0.12;
         p.position.y = gk * 0.12;
       });
-      hall.forEach((p, i) => (p.rotation.y = (i ? -1 : 1) * ease(since(h)) * 1.75));
+      swing(hall, since(h));
       ringM.opacity = m.stage === 1 ? 1 : 0;
       ringM.color.copy(M.set(m.tint || '#f2ead6'));
       state.cheer = max(0, state.cheer - 0.006);
-      for (let i = 0; i < N; i++) {
-        const [x, y, q, p] = men[i],
-          b = Math.abs(sin(t * (2 + state.cheer * 7) + p)) * (0.02 + state.cheer * 0.22);
-        put(bodies, i, x, y + 0.68 + b, q);
-        put(heads, i, x, y + 1.5 + b, q);
-      }
-      bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true;
+      bob(t, state.cheer);
     },
   };
 }

@@ -4,19 +4,30 @@
    the great hall at the -z end. Distances are metres. `high` marks the walls that route() leaves to the
    doorways; everything else it walks round. */
 
-const both = (w) => [w, { ...w, x0: -w.x1, x1: -w.x0 }];
+export const both = (w) => [w, { ...w, x0: -w.x1, x1: -w.x0 }];
 /* a supply crate, for refilling arrows, with its middle at (x, z) */
-const crate = (x, z) => ({ x0: x - 0.6, x1: x + 0.6, z0: z - 0.4, z1: z + 0.4, h: 0.8, kind: 'crate' });
+export const crate = (x, z) => ({
+  x0: x - 0.6,
+  x1: x + 0.6,
+  z0: z - 0.4,
+  z1: z + 0.4,
+  h: 0.8,
+  kind: 'crate',
+});
+/* the ram: where it starts and where it meets the gate, half its width and length */
 export const RAM = { from: 41, to: -3.9, back: 4, w: 1.1, l: 2.4 };
 
 /* attack: which team attacks, 0 (red, yours) or 1. The camp and the castle fly their colours */
-export function siegeMap(attack) {
+export function castleMap(attack) {
   return {
-    name: 'siege',
+    name: 'castle',
     attack,
     bounds: { x0: -14, x1: 14, z0: -55, z1: 56 },
     /* past here the sides are castle walls, not a fence */
     keep: -8,
+    /* what each stage asks for: see game/siege.js */
+    goals: ['ram', 'ring', 'lord'],
+    cart: RAM,
     walls: [
       ...both({ x0: 7, x1: 14.6, z0: -9.5, z1: -6.5, h: 6.5, high: true, kind: 'curtain' }),
       ...both({ x0: 2.6, x1: 7, z0: -9.5, z1: -4.3, h: 8.5, kind: 'tower' }),

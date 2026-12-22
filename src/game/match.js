@@ -4,7 +4,8 @@ import { Brain } from '../ai/brain.js';
 import { Fighter } from '../combat/fighter.js';
 import { FOES } from '../combat/foes.js';
 import { muster, stepSiege, wait } from './siege.js';
-import { siegeMap } from './maps/siege.js';
+import { castleMap } from './maps/castle.js';
+import { villageMap } from './maps/village.js';
 import { stepThrown } from '../combat/throw.js';
 import { GOAL, HP, WEAPONS } from '../combat/weapons.js';
 import { CLASSES, CLASS_KEYS, classFor } from '../combat/classes.js';
@@ -56,7 +57,7 @@ export function newRound() {
   const R = L.battle ? 21 : 14,
     look = () => (state.map ? state.map.name + state.map.attack : state.ARENA),
     was = look();
-  state.map = L.siege ? siegeMap(T.side === 'attack' ? 0 : 1) : null;
+  state.map = L.siege ? (T.map === 'village' ? villageMap : castleMap)(T.side === 'attack' ? 0 : 1) : null;
   state.siege = null;
   state.ARENA = R;
   /* supply crates: a map says where; in the round battle one stands by the fence behind each side */

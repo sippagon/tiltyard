@@ -1,6 +1,6 @@
 {
   "name": "tiltyard",
-  "version": "0.0.1-alpha",
+  "version": "0.0.2-alpha",
   "private": true,
   "description": "First-person medieval sword duel in the browser, built with three.js",
   "type": "module",

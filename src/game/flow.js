@@ -6,7 +6,7 @@ import { T } from '../core/settings.js';
 import { $ } from '../core/util.js';
 import { newMatch } from './match.js';
 import { grab, keys, mb, moves, view } from '../input/input.js';
-import { modeName, show } from '../ui/menu.js';
+import { MAPS, modeName, show } from '../ui/menu.js';
 import { siegeEnd } from '../ui/siegehud.js';
 import { closeKit } from '../ui/quickkit.js';
 
@@ -36,7 +36,7 @@ export function pause() {
   document.exitPointerLock?.();
   $('menu').hidden = false;
   $('psub').textContent = state.siege
-    ? `Castle siege. You ${T.side}`
+    ? `${MAPS.find((m) => m[0] === T.map)[1]}. You ${T.side}`
     : FOES[T.foe].battle
       ? `Team battle. Red ${state.score[0]}, blue ${state.score[1]}`
       : FOES[T.foe].practice

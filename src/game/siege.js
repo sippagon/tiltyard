@@ -3,14 +3,16 @@ import { Fighter } from '../combat/fighter.js';
 import { FOES } from '../combat/foes.js';
 import { Brain } from '../ai/brain.js';
 import { T } from '../core/settings.js';
-import { PI, hypot, max, min, rnd } from '../core/util.js';
+import { PI, clamp, hypot, max, min, rnd } from '../core/util.js';
 import { WEAPONS } from '../combat/weapons.js';
-import { RAM } from './maps/siege.js';
 
-/* The castle siege: attackers push the ram to the gate and break it, hold the courtyard, then kill
-   the lord in the hall. The defenders win if the clock runs out first. Modelled on Chivalry 2's Team
-   Objective; its timings are not published, so every number here is ours, tuned on computer-only
-   matches.
+/* Team objectives: attackers win three stages in a row, or the defenders win when the clock runs out.
+   Modelled on Chivalry 2's Team Objective; its timings are not published, so every number here is
+   ours, tuned on computer-only matches. A map (game/maps) names its goal for each stage:
+
+     ram   push the ram to the gate and break it         ring  hold a ring on the ground
+     lord  kill the lord                                 burn  set every barn alight
+     haul  haul the wagon away; defenders haul it back
 
    state.siege holds the match: attack is the attacking team, stage 0 to 2, prog 0 to 1 within it,
    clock in seconds, gap the pause before a stage opens, holds how many of each side are on the
@@ -19,22 +21,38 @@ import { RAM } from './maps/siege.js';
 
 export const STAGES = 3;
 export const RULES = {
-  /* seconds each stage adds to the clock, and the pause before a stage opens */
-  clock: [220, 180, 150],
+  /* by map. clock: seconds each stage adds. wave: seconds between respawns, for [attackers, defenders]
+     in each stage; defenders come back close to what they defend, so they wait longer */
+  castle: {
+    clock: [220, 180, 150],
+    wave: [
+      [7, 14],
+      [7, 10],
+      [8, 9],
+    ],
+  },
+  village: {
+    clock: [215, 105, 105],
+    wave: [
+      [7, 11],
+      [8, 8],
+      [8, 8],
+    ],
+  },
+  /* the pause before a stage opens */
   gap: 5,
-  /* seconds between respawns, for [attackers, defenders] in each stage. The defenders come back close
-     to what they defend, so they wait longer */
-  wave: [
-    [7, 14],
-    [7, 10],
-    [8, 9],
-  ],
-  /* the ram: metres a second for one, two and three or more attackers over the defenders' number,
+  /* the ram and the wagon: metres a second for one, two and three or more attackers over the defenders' number,
      how near counts, and blows to break the gate with the seconds between them */
   push: [0.85, 1.15, 1.45],
   near: 2.5,
   blows: 4,
   blow: 3,
+  /* how fast the defenders alone haul the wagon back */
+  pull: 0.7,
+  /* the barns: seconds for one attacker more than the defenders to set one alight, and for the
+     defenders to put it out again. Once well alight it stays so */
+  light: 14,
+  douse: 20,
   /* the courtyard: seconds to take it with one more than the defenders, and for them to win it back */
   capture: 30,
   drain: 60,
@@ -60,9 +78,16 @@ const ALLIES = ['Aldric', 'Bram', 'Cedric', 'Doran', 'Osric', 'Leofric', 'Wystan
   ],
   RED = { col: '#a3182a', col2: '#f2ead6' };
 
-const every = (team) => RULES.wave[state.siege?.stage ?? 0][(T.side === 'attack' ? 0 : 1) === team ? 0 : 1];
+const rules = () => RULES[state.map.name];
+/* what the stage being played asks for */
+export const goal = () => state.map.goals[state.siege.stage];
+const every = (team) => rules().wave[state.siege?.stage ?? 0][(T.side === 'attack' ? 0 : 1) === team ? 0 : 1];
 const ram = () => state.map.walls.find((w) => w.ram);
-export const ramZ = () => ram().z0 + RAM.l;
+/* the middle of the ram or the wagon */
+export const ramZ = () => ram().z0 + state.map.cart.l;
+/* how far along it is, 0 to 1 */
+export const along = () => (state.map.cart.from - ramZ()) / (state.map.cart.from - state.map.cart.to);
+export const standing = () => state.map.fires.filter((q) => q.f < 1);
 export const lord = () => state.fighters.find((f) => f.lord);
 export const attacking = (f) => f.team === state.siege.attack;
 
@@ -81,7 +106,7 @@ export function muster() {
       stage: 0,
       prog: 0,
       blows: 0,
-      clock: RULES.clock[0],
+      clock: rules().clock[0],
       gap: 0,
       empty: 0,
       over: false,
@@ -122,7 +147,12 @@ export function muster() {
   };
   ALLIES.forEach((n, i) => add(n, 0, i + 1, GEAR[i + 1]));
   ENEMIES.forEach((n, i) => add(n, 1, i, GEAR[i]));
-  for (const f of state.fighters) [f.x, f.z, f.yaw] = spawn(f);
+  for (const f of state.fighters) {
+    [f.x, f.z, f.yaw] = spawn(f);
+    /* the weapon too, for the picture behind the menu: nothing moves there */
+    f.hilt();
+  }
+  if (!state.map.lord) return;
   /* he waits in the hall from the start; nobody can reach him before its doors open */
   const { x, z } = state.map.lord;
   add('The lord', 1 - S.attack, 9, ['knight', 'battleaxe'], {
@@ -136,22 +166,24 @@ export function muster() {
   });
 }
 
+const at = ({ x, z }) => ({ x, z });
+const near = (o, f) => hypot(f.x - o.x, f.z - o.z) <= o.r;
 /* is a fighter on the objective of this stage? */
 export function onObjective(f) {
-  const S = state.siege;
   if (f.dead || f.lord) return false;
-  if (S.stage === 0) {
+  const kind = goal();
+  if (kind === 'burn') return standing().some((q) => near(q, f));
+  if (kind === 'ram' || kind === 'haul') {
     const w = ram(),
       dx = max(w.x0 - f.x, 0, f.x - w.x1),
       dz = max(w.z0 - f.z, 0, f.z - w.z1);
     return hypot(dx, dz) <= RULES.near;
   }
-  const o = S.stage === 1 ? state.map.ring : lord();
-  return hypot(f.x - o.x, f.z - o.z) <= (S.stage === 1 ? state.map.ring.r : RULES.around);
+  return kind === 'ring' ? near(state.map.ring, f) : near({ ...at(lord()), r: RULES.around }, f);
 }
 const tell = (what, more) => state.said.push({ what, ...more });
 const open = (kind) => (state.map.walls.find((w) => w.kind === kind).open = state.now);
-const place = (z) => Object.assign(ram(), { z0: z - RAM.l, z1: z + RAM.l });
+const place = (z) => Object.assign(ram(), { z0: z - state.map.cart.l, z1: z + state.map.cart.l });
 
 function advance() {
   const S = state.siege;
@@ -159,7 +191,7 @@ function advance() {
   if (!S.stage) open('gate');
   S.stage++;
   S.prog = 0;
-  S.clock += RULES.clock[S.stage];
+  S.clock += rules().clock[S.stage];
   S.gap = RULES.gap;
   S.overtime = false;
   S.empty = 0;
@@ -169,7 +201,9 @@ function advance() {
    null while it goes on */
 export function stepSiege(dt, comeBack) {
   const S = state.siege,
-    m = state.map;
+    m = state.map,
+    kind = goal(),
+    C = m.cart;
   for (const team of [0, 1])
     if (state.now >= S.wave[team]) {
       S.wave[team] += every(team);
@@ -181,10 +215,10 @@ export function stepSiege(dt, comeBack) {
     S.holds = [0, 0];
     S.contest = false;
     /* the ram is hauled back out of the gateway */
-    if (S.stage === 1 && ramZ() < RAM.back) place(min(RAM.back, ramZ() + 1.9 * dt));
+    if (C.back && S.stage === 1 && ramZ() < C.back) place(min(C.back, ramZ() + 1.9 * dt));
     if (S.gap <= 0) {
       m.stage = S.stage;
-      if (S.stage === 2) open('halldoor');
+      if (goal() === 'lord') open('halldoor');
       tell('open', { stage: S.stage });
     }
     return null;
@@ -198,10 +232,40 @@ export function stepSiege(dt, comeBack) {
   const [a, d] = S.holds,
     lead = a - d;
   S.contest = a > 0 && d >= a;
-  if (S.stage === 0) {
+  if (kind === 'burn') {
+    /* each barn for itself */
+    S.contest = false;
+    for (const q of standing()) {
+      let n = 0,
+        g = 0;
+      for (const f of state.fighters) if (!f.dead && near(q, f)) attacking(f) ? n++ : g++;
+      if (n && g >= n) S.contest = true;
+      q.on = n > g ? 1 : g > n ? -1 : 0;
+      if (n > g) q.f = min(1, q.f + ((1 + 0.25 * min(3, n - g - 1)) * dt) / RULES.light);
+      else if (g > n) q.f = max(0, q.f - dt / RULES.douse);
+      if (q.f >= 1) {
+        q.lit = state.now;
+        tell('burnt', { x: q.x, z: q.z, left: standing().length });
+      }
+    }
+    S.prog = m.fires.reduce((p, q) => p + q.f, 0) / m.fires.length;
+    if (!standing().length) {
+      advance();
+      return null;
+    }
+  } else if (kind === 'haul') {
     const z = ramZ();
-    if (z > RAM.to) {
-      if (lead > 0) place(max(RAM.to, z - RULES.push[min(3, lead) - 1] * dt));
+    if (lead > 0) place(min(C.to, z + RULES.push[min(3, lead) - 1] * dt));
+    else if (d > a) place(max(C.from, z - RULES.pull * dt));
+    S.prog = along();
+    if (ramZ() >= C.to) {
+      S.over = true;
+      return S.attack;
+    }
+  } else if (kind === 'ram') {
+    const z = ramZ();
+    if (z > C.to) {
+      if (lead > 0) place(max(C.to, z - RULES.push[min(3, lead) - 1] * dt));
     } else {
       /* at the gate: draw the log back and let it go, for as long as they hold the ram */
       if (S.blow === undefined && lead > 0) S.blow = m.blow = state.now;
@@ -215,12 +279,12 @@ export function stepSiege(dt, comeBack) {
         S.struck = false;
       }
     }
-    S.prog = 0.8 * ((RAM.from - ramZ()) / (RAM.from - RAM.to)) + (0.2 * S.blows) / RULES.blows;
+    S.prog = 0.8 * along() + (0.2 * S.blows) / RULES.blows;
     if (S.blows >= RULES.blows) {
       advance();
       return null;
     }
-  } else if (S.stage === 1) {
+  } else if (kind === 'ring') {
     if (lead > 0) S.prog += ((1 + 0.25 * min(3, lead - 1)) * dt) / RULES.capture;
     else if (d > a) S.prog = max(0, S.prog - dt / RULES.drain);
     m.tint =
@@ -257,23 +321,52 @@ export function wait(f) {
 }
 
 /* ---------- Where the computer's fighters go ---------- */
+/* the first barn still standing, coming from the fields, or the nth after it */
+const fire = (n) => {
+  const l = standing();
+  return l[min(n, l.length - 1)] || state.map.fires.at(-1);
+};
+/* onto the bridge, if it would be in the river */
+function dry(o) {
+  const w = state.map.walls.find((q) => q.kind === 'river');
+  if (w && o.z > w.z0 - 0.5 && o.z < w.z1 + 0.5) o.x = clamp(o.x, -state.map.ring.w, state.map.ring.w);
+  return o;
+}
 /* a place to be for the next few seconds, by side, stage and number in the team. Most attackers go to
    the objective and the rest ahead of it; some defenders stand on it and the rest go to meet them */
 export function post(f) {
-  const S = state.siege,
-    m = state.map,
+  const m = state.map,
     r = () => rnd() * 2 - 1,
-    i = f.slot % 8;
+    i = f.slot % 8,
+    kind = goal();
   if (f.lord) return { ...m.lord };
   /* archers stand back from it, to one side, with a view of it */
   if (WEAPONS[f.w].bow) {
     const a = attacking(f) ? 1 : -1,
       s = i % 2 ? 1 : -1;
-    if (S.stage === 0) return { x: s * (3 + rnd() * 2.5), z: max(-2.6, ramZ() + a * (9 + r())) };
-    if (S.stage === 1) return { x: s * (3 + rnd() * 3), z: m.ring.z + a * (9.5 + r()) };
+    if (kind === 'ram') return { x: s * (3 + rnd() * 2.5), z: max(-2.6, ramZ() + a * (9 + r())) };
+    if (kind === 'burn') return { x: s * (1 + rnd() * 2), z: max(-3, fire(0).z + a * (9.5 + r())) };
+    if (kind === 'haul')
+      /* the raiders' archer ahead of the wagon, the village's behind it */
+      return dry({ x: s * (3 + rnd() * 2.5), z: clamp(ramZ() + a * (9 + r()), -51, 6) });
+    if (kind === 'ring') return { x: s * (3 + rnd() * 3), z: m.ring.z + a * (9.5 + r()) };
     return a > 0 ? { x: s * (1.5 + rnd() * 2), z: -39 + r() } : { x: s * (3 + rnd()), z: -52.5 };
   }
-  if (S.stage === 0) {
+  if (kind === 'burn') {
+    /* most to the nearest barn still standing, the rest to the next */
+    const q = fire(i % 8 < 5 ? 0 : 1),
+      a = rnd() * PI * 2,
+      k = Math.sqrt(rnd()) * 2.3;
+    return { x: q.x + Math.cos(a) * k, z: q.z + Math.sin(a) * k };
+  }
+  if (kind === 'haul') {
+    const z = ramZ();
+    /* the rest of the raiders stand between it and the church, the rest of the village in its way */
+    if (i < (attacking(f) ? 6 : 5))
+      return dry({ x: (i % 2 ? 1 : -1) * (1.9 + rnd() * 0.8), z: z + r() * 1.8 });
+    return dry({ x: r() * 3.5, z: max(-51, z + (attacking(f) ? -4.5 : 4) + r()) });
+  }
+  if (kind === 'ram') {
     const z = ramZ();
     if (attacking(f))
       return i < 6
@@ -283,10 +376,10 @@ export function post(f) {
       ? { x: (i % 2 ? 1 : -1) * (1.8 + rnd()), z: max(-3.6, z - 1.8 + r() * 1.2) }
       : { x: r() * 4, z: max(-3.6, z - 5 + r()) };
   }
-  if (S.stage === 1) {
+  if (kind === 'ring') {
     const a = rnd() * PI * 2,
       k = Math.sqrt(rnd()) * (i < 6 ? 4.2 : 5.4);
-    return { x: m.ring.x + Math.cos(a) * k, z: m.ring.z + Math.sin(a) * k };
+    return dry({ x: m.ring.x + Math.cos(a) * k, z: m.ring.z + Math.sin(a) * k });
   }
   const l = lord();
   if (attacking(f)) return { x: l.x + r() * 1.5, z: l.z + 1.5 };
@@ -296,7 +389,7 @@ export function post(f) {
 export function cares(f, o, l) {
   const S = state.siege;
   if (f.lord) return l < 5 && hypot(o.x - state.map.lord.x, o.z - state.map.lord.z) < 6.5;
-  if (o.lord) return S.stage === 2 && S.gap <= 0 && l < (WEAPONS[f.w].bow ? 20 : 12);
+  if (o.lord) return goal() === 'lord' && S.gap <= 0 && l < (WEAPONS[f.w].bow ? 20 : 12);
   if (WEAPONS[f.w].bow) return l < 25;
   return l < (['javelin', 'throwaxe'].includes(f.w) ? 9 : onObjective(f) ? 5 : 7);
 }

@@ -222,7 +222,7 @@ export const paintStone = () =>
 
 /* the siege's ground, 44 by 120 metres: grass, a rutted road down the middle, the camp's trodden earth,
    the courtyard's cobbles and the hall's flagstones with a carpet up to the throne. x and z are the
-   map's (game/maps/siege.js); the middle of the painting is z = 0.5 */
+   map's (game/maps/castle.js); the middle of the painting is z = 0.5 */
 export const paintLane = () => {
   const W = 704,
     H = 1920,
@@ -315,3 +315,114 @@ export const paintLane = () => {
   t.anisotropy = 8;
   return t;
 };
+/* the village's ground, the same size and scale as the castle's: fields either side of a rutted road,
+   the river's bed and banks, planks on the bridge, the trodden green and the churchyard's grass */
+export const paintVillage = () => {
+  const W = 704,
+    H = 1920,
+    U = 16,
+    X = (x) => (x + 22) * U,
+    Y = (z) => (z + 59.5) * U;
+  const t = tex(W, H, (g) => {
+    const r = prng(47),
+      zone = (x0, x1, z0, z1, a, da) => (r) => [
+        X(x0 + r() * (x1 - x0)),
+        Y(z0 + r() * (z1 - z0)),
+        a + (r() - 0.5) * da,
+      ];
+    g.fillStyle = '#7d8841';
+    g.fillRect(0, 0, W, H);
+    strokes(
+      g,
+      r,
+      8000,
+      ['#70803a', '#88924a', '#647235', '#9ba251', '#aaa75c'],
+      zone(-22, 22, -59.5, 60.5, -Math.PI / 2, 0.9),
+      [5, 14],
+      [2, 4],
+      [0.35, 0.8],
+    );
+    /* road, wider at the camp and on the green, with a way to each barn */
+    const dirt = ['#c09460', '#a77c4a', '#cfa56d', '#94703f', '#b5895a'];
+    strokes(
+      g,
+      r,
+      6500,
+      dirt,
+      (r) => {
+        const z = -52 + r() * 111,
+          w = 3.6 + 0.9 * Math.sin(z * 0.27) + (z > 43 ? 5 : z < -15 && z > -48 ? 4.5 : 0);
+        return [X((r() + r() - 1) * w * 1.15), Y(z), Math.PI / 2 + (r() - 0.5) * 0.5];
+      },
+      [14, 40],
+      [5, 11],
+      [0.35, 0.7],
+    );
+    for (const [s, z] of [
+      [-1, 31],
+      [1, 20.5],
+      [-1, 9.5],
+    ])
+      strokes(
+        g,
+        r,
+        420,
+        dirt,
+        (r) => [X(s * (1 + r() * 7.5)), Y(z + (r() + r() - 1) * 3), (r() - 0.5) * 0.6],
+        [14, 34],
+        [5, 10],
+        [0.3, 0.6],
+      );
+    for (const x of [-1, 1])
+      strokes(
+        g,
+        r,
+        760,
+        ['#7d5d36', '#8c6a40'],
+        zone(x - 0.18, x + 0.18, -44, 58, Math.PI / 2, 0.12),
+        [16, 40],
+        [2, 5],
+        [0.2, 0.45],
+      );
+    /* the river: mud at the banks, then the bed */
+    g.fillStyle = '#6d5a3c';
+    g.fillRect(0, Y(-13.5), W, 8 * U);
+    for (const z of [-13.4, -5.6])
+      strokes(
+        g,
+        r,
+        260,
+        ['#6d5a3c', '#7d6a45', '#5f6a38'],
+        zone(-22, 22, z - 0.3, z + 0.3, 0, 0.8),
+        [6, 18],
+        [4, 8],
+        [0.5, 0.9],
+      );
+  });
+  t.anisotropy = 8;
+  return t;
+};
+/* running water, repeating both ways */
+export const paintWater = () =>
+  tex(256, 256, (g) => {
+    const r = prng(53);
+    g.fillStyle = '#4f7f95';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 260; i++) {
+      const x = r() * 256,
+        y = r() * 256,
+        l = 14 + r() * 40;
+      g.strokeStyle = pickOf(r, ['#5f93a8', '#447187', '#7fb0bd', '#3d687d', '#a9cdd0']);
+      g.globalAlpha = 0.25 + r() * 0.4;
+      g.lineWidth = 2 + r() * 4;
+      /* what runs off one edge comes in at the other */
+      for (const a of [-256, 0, 256])
+        for (const b of [-256, 0, 256]) {
+          g.beginPath();
+          g.moveTo(x + a, y + b);
+          g.quadraticCurveTo(x + a + l / 2, y + b + 4, x + a + l, y + b);
+          g.stroke();
+        }
+    }
+    g.globalAlpha = 1;
+  });

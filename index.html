@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tiltyard sword duel</title>
-<meta name="version" content="0.0.1-alpha">
+<meta name="version" content="0.0.2-alpha">
 <meta name="claude:search" content="A first-person medieval sword duel played in the browser with mouse and keyboard. The player fights one-on-one or in a five against five team battle against AI knights, with longsword, war axe or sword and shield, plus a short sword or hatchet as a sidearm and a bandage, using slashes, overheads, stabs, special attacks, feints, cancels, ripostes, counters, guard-breaking kicks, jabs and ducking, and can tune swing timing with sliders. Low-poly tournament ground with tents and a crowd. Melee combat prototype, knight fighting game, directional sword fighting.">
 </head>
 <body>
@@ -22,7 +22,7 @@
    <button data-go="guide">How to fight<small>Every move, and how to beat it</small></button>
   </nav>
   <p class="rec" id="record"></p>
-  <p class="ver">Version 0.0.1 Alpha</p>
+  <p class="ver">Version 0.0.2 Alpha</p>
  </section>
  <section data-s="play" hidden>
   <button class="back" data-go="back">Back</button>
@@ -30,7 +30,7 @@
   <fieldset class="pick modes" id="modes" aria-label="Mode"></fieldset>
   <div id="duelopts"><h2>Opponent</h2><fieldset class="pick" id="foes" aria-label="Opponent"></fieldset>
    <div class="row"><label for="foew">They carry</label><select id="foew"></select></div></div>
-  <div id="siegeopts"><h2>Your side</h2><fieldset class="pick" id="sides" aria-label="Your side"></fieldset></div>
+  <div id="siegeopts"><h2>Map</h2><fieldset class="pick" id="maps" aria-label="Map"></fieldset><h2>Your side</h2><fieldset class="pick" id="sides" aria-label="Your side"></fieldset></div>
   <div id="battleopts"><div class="row"><label for="ff">Friendly fire, half damage</label><input type="checkbox" id="ff"></div></div>
   <p class="note" id="kitnote"></p>
   <div class="go"><button id="fight">Start</button></div>
@@ -97,12 +97,16 @@
    <dt>Supply crates</dt><dd>In the team battle and the siege, stand still beside one and press G to refill your arrows. Any crate will do, theirs too. A gold marker shows them when you run low</dd>
    <dt>Against arrows</dt><dd>Only a raised shield stops them. Without one, keep moving sideways, put a wall between you, or run the archer down</dd>
   </dl>
-  <h2>Castle siege</h2>
+  <h2>Team objective</h2>
   <dl>
-   <dt>Three objectives</dt><dd>The attackers push the ram to the gate and break it, take the courtyard, then kill the lord in his hall. Each one won adds time. The defenders win if the clock runs out</dd>
+   <dt>Three objectives</dt><dd>The attackers must win three in a row, and each one adds time. The defenders win if the clock runs out</dd>
+   <dt>Castle siege</dt><dd>Push the ram to the gate and break it, take the courtyard, then kill the lord in his hall</dd>
+   <dt>Village raid</dt><dd>Burn three barns, take the bridge, then haul the gold wagon back over it</dd>
    <dt>The ram</dt><dd>It rolls while more attackers than defenders stand beside it, faster with more of them. Equal numbers stop it</dd>
-   <dt>The courtyard</dt><dd>Outnumber them inside the ring to fill the bar. Equal numbers hold it still; more defenders win it back slowly</dd>
+   <dt>The courtyard and the bridge</dt><dd>Outnumber them inside the ring to fill the bar. Equal numbers hold it still; more defenders win it back slowly</dd>
    <dt>The lord</dt><dd>He has 600 health, which does not come back, and fights whoever comes near his throne</dd>
+   <dt>The barns</dt><dd>In any order. Outnumber them inside a barn's ring and the fire grows; the defenders put it out by outnumbering you. Once the whole barn is alight it is lost for good</dd>
+   <dt>The gold wagon</dt><dd>It rolls like the ram, but the defenders pull it back if they have more men beside it</dd>
    <dt>Overtime</dt><dd>At 0:00 the fight goes on for as long as attackers stay on the objective</dd>
    <dt>When you fall</dt><dd>Your side comes back in groups, closer to the fight as it moves. Defenders wait longer. Choose another class while you wait</dd>
    <dt>Gold marker</dt><dd>Where the objective is, and how far</dd>

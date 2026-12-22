@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.0.2 Alpha
 
 ### Added
 
+- **Village raid,** a second Team Objective map, modelled on Chivalry 2's Slaughter of Coxwell. Burn three barns in
+  any order, take the bridge, then haul the gold wagon back over it. Defenders can put a fire out and pull the
+  wagon back. Choose the map under Play, Team objective.
 - **Bows for the Archer:** the quick Bow and the hard-hitting War Bow. Hold to draw, let go to shoot; the
   right button looks closer. Arrows drop with distance, stagger, and are stopped only by a raised shield.
   Holding a full draw tires you and the aim itself wanders, with no hidden spread. In third person the
@@ -24,6 +27,8 @@
 
 ### Changed
 
+- **Castle siege** is now a map of the Team objective mode, beside the village raid.
+- The picture behind the menu no longer shows a long stray line across the castle.
 - **Quick loadout:** press B during a fight to change class and weapons without pausing, with the mouse
   or the keyboard. You can walk and block while choosing, not attack. The change counts from your
   next respawn, or the next round of a duel; a note by the weapon slots shows what is coming. In a

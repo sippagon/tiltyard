@@ -736,6 +736,10 @@ export class Fighter {
                 : [-0.3, 1.1, 0.34];
       this.sp = this.sp.map((v, i) => lerp(v, g[i], st === 'jab' ? 0.24 : 0.13));
     }
+    this.hilt();
+  }
+  /* where the weapon is in the world, held as the pose has it */
+  hilt() {
     const h = this.pose,
       L = this.W.len,
       c = this.crouch * 0.5,
