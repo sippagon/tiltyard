@@ -1,7 +1,7 @@
 import { state } from '../core/state.js';
 import { QUALITY } from '../render/post.js';
 import { FOES } from '../combat/foes.js';
-import { CATS, MAIN, SECOND, WEAPONS } from '../combat/weapons.js';
+import { MAIN, SECOND, WEAPONS } from '../combat/weapons.js';
 import { CLASSES, CLASS_KEYS } from '../combat/classes.js';
 import { SLIDERS, T, VSL, save } from '../core/settings.js';
 import { $ } from '../core/util.js';
@@ -9,6 +9,7 @@ import { play } from '../game/flow.js';
 import { newMatch } from '../game/match.js';
 import { keyName } from '../input/bindings.js';
 import { drawBinds } from './controls.js';
+import { fitLoadout, groups } from './quickkit.js';
 
 /* ---------- Menu ---------- */
 const GORE = [
@@ -37,6 +38,13 @@ export function show(n, root) {
   if (n === 'play')
     $('kitnote').textContent =
       `You fight as a ${CLASSES[T.cls].n.toLowerCase()}, with the ${WEAPONS[T.weapon].n.toLowerCase()} and a ${WEAPONS[T.second].n.toLowerCase()}.`;
+  if (n === 'loadout') {
+    /* it may have been changed from the panel in the fight */
+    classRadios();
+    loadoutLists();
+    kitNote();
+    state.pvWant = T.weapon;
+  }
   if (n === 'controls') drawBinds();
   if (n === 'settings') syncView();
   const f = $('menu').querySelector(`section[data-s="${n}"] h1`);
@@ -55,9 +63,7 @@ const radio = (id, name, list, val) => {
     )
     .join('');
 };
-/* weapons grouped by kind, each group under its own heading */
-const groups = (keys) =>
-  CATS.map(([c, name]) => [name, keys.filter((k) => WEAPONS[k].cat === c)]).filter(([, ks]) => ks.length);
+/* weapons under a heading for each kind */
 const weaponRadios = (id, name, keys, val) => {
   $(id).innerHTML = groups(keys)
     .map(
@@ -72,7 +78,7 @@ const weaponRadios = (id, name, keys, val) => {
     )
     .join('');
 };
-/* the class picker, and keeping the loadout to weapons the class can carry */
+/* the class picker */
 const classRadios = () =>
   radio(
     'classes',
@@ -87,11 +93,6 @@ const classRadios = () =>
     }),
     T.cls,
   );
-const fitLoadout = () => {
-  const C = CLASSES[T.cls];
-  if (!C.main.includes(T.weapon)) T.weapon = C.def[0];
-  if (!C.side.includes(T.second)) T.second = C.def[1];
-};
 const loadoutLists = () => {
   weaponRadios('arms', 'arm', CLASSES[T.cls].main, T.weapon);
   weaponRadios('second', 'sec', CLASSES[T.cls].side, T.second);

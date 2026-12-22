@@ -4,6 +4,10 @@
 
 ### Changed
 
+- **Quick loadout:** press B during a fight to change class and weapons without pausing, with the mouse
+  or the keyboard. You can walk and block while choosing, not attack. The change counts from your
+  next respawn, or the next round of a duel; a note by the weapon slots shows what is coming. In a
+  team battle the panel opens when you die.
 - **Losing an arm:** an edged swing to the body that would only just have killed takes an arm instead,
   as in Chivalry 2. Two-handed weapons and shields fall, as does whatever the sword arm held; you go on
   with a one-handed weapon in the arm you have left, and blocks cost more. You bleed out in 14 seconds unless you deal 40 damage, make a

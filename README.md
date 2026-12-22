@@ -74,6 +74,7 @@ src/
     menu.js             menu screens, loadout and settings
     controls.js         key rebinding screen
     hud.js              in-match HUD
+    quickkit.js         changing class and weapons during a fight
     feedback.js         turns game events into sound, particles and on-screen messages
   input/
     bindings.js         default key bindings, saved bindings, key names
@@ -105,6 +106,10 @@ carries the weapons of its three Chivalry 2 subclasses; Archers use javelins, th
 sidearms until bows are added. Pick the class on the Loadout screen. Duel opponents get a class
 (random with "Any weapon"), scaled in health by their level, and both battle teams field all four.
 Class abilities (Leaping Strike, Sprint Charge, Tackle) and class looks are not in yet.
+
+Press B in a fight to change class and weapons (`ui/quickkit.js`). The panel writes the same settings as
+the Loadout screen, and `rearm` in `game/match.js` reads them when you respawn. While `state.kit` is
+true the mouse is free but the fight goes on; releasing the mouse any other way still pauses.
 
 ## Disarm
 

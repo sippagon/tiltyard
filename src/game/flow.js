@@ -7,6 +7,7 @@ import { $ } from '../core/util.js';
 import { newMatch } from './match.js';
 import { grab, keys, mb, moves, view } from '../input/input.js';
 import { modeName, show } from '../ui/menu.js';
+import { closeKit } from '../ui/quickkit.js';
 
 export function play(fresh) {
   audio();
@@ -28,6 +29,7 @@ export function play(fresh) {
 }
 export function pause() {
   if (state.mode !== 'play') return;
+  closeKit(false);
   state.mode = 'pause';
   view.style.cursor = '';
   document.exitPointerLock?.();
@@ -40,6 +42,7 @@ export function pause() {
   show('pause', true);
 }
 export function over() {
+  closeKit(false);
   state.mode = 'over';
   view.style.cursor = '';
   document.exitPointerLock?.();

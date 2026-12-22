@@ -21,6 +21,7 @@ export const BDEF = {
   throw: ['KeyT'],
   knife: ['Digit4'],
   pickup: ['KeyG'],
+  kit: ['KeyB'],
   view: ['KeyP'],
 };
 export const BN = [
@@ -42,6 +43,7 @@ export const BN = [
   ['throw', 'Throw your weapon (hold to aim)'],
   ['knife', 'Throwing knife (hold to aim)'],
   ['pickup', 'Pick up your weapon'],
+  ['kit', 'Change loadout during a fight'],
   ['view', 'First or third person'],
 ];
 export const FIXED = ['M2', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Space', 'Escape'];

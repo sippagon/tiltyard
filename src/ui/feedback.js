@@ -6,6 +6,7 @@ import { WEAPONS, severs } from '../combat/weapons.js';
 import { T } from '../core/settings.js';
 import { $, hypot, max, min, wrap } from '../core/util.js';
 import { LESSONS } from '../game/lessons.js';
+import { openKit } from './quickkit.js';
 import { bleed, pool } from '../render/gore.js';
 import { burst } from '../render/scene.js';
 
@@ -276,6 +277,7 @@ export function react() {
     if (e.type === 'death') {
       thud(0.8);
       if (FOES[T.foe].battle) killed(e);
+      if (FOES[T.foe].battle && e.f === state.me && !state.matchOver) openKit();
       if (e.by === state.me) say('Killed ' + e.f.name, '#ffcb45');
       state.att = 1;
       state.pan = 0;

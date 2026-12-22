@@ -20,6 +20,7 @@ import { newMatch, newRound, simStep } from './game/match.js';
 import { hitKey, initInput, press } from './input/input.js';
 import { render } from './render/renderer.js';
 import { init3D, yard } from './render/scene.js';
+import { initKit } from './ui/quickkit.js';
 import { initControls } from './ui/controls.js';
 import { hud } from './ui/hud.js';
 import { initMenu, show } from './ui/menu.js';
@@ -30,6 +31,7 @@ import { initMenu, show } from './ui/menu.js';
 initInput();
 initControls();
 initMenu();
+initKit();
 
 const VERSION = '0.0.1 Alpha';
 /* start the 3D view, then the frame loop. window.__hold keeps the loop stopped (used by tests) */

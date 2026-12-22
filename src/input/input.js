@@ -4,6 +4,7 @@ import { $, abs, clamp } from '../core/util.js';
 import { pause } from '../game/flow.js';
 import { FIXED, actOf } from './bindings.js';
 import { syncView } from '../ui/menu.js';
+import { closeKit, kitKey, openKit } from '../ui/quickkit.js';
 
 export const keys = {},
   mb = {};
@@ -61,6 +62,7 @@ export function press(c, down) {
     /* the wheel has no release: it throws as soon as the arm is back */
     if (c[0] === 'W') state.me.wantThrow = false;
   } else if (a === 'pickup') state.me.pickup();
+  else if (a === 'kit') openKit();
   else if (a === 'bandage') state.me.bandage();
   else if (a === 'view') {
     T.view = T.view === 'tp' ? 'fp' : 'tp';
@@ -92,10 +94,19 @@ let wheelT = 0;
 const canLock = 'requestPointerLock' in Element.prototype;
 let locked = false;
 const lockHint = () => {
-  $('lockhint').hidden = !(playing() && canLock && !locked);
+  $('lockhint').hidden = !(playing() && canLock && !locked && !state.kit);
 };
-/* true when mouse look can be used: locked, or the browser has no pointer lock at all */
-export const mouseReady = () => locked || !canLock;
+/* true when the fight can run: the mouse is locked, the browser has no pointer lock at all, or the
+   loadout panel is using the mouse */
+export const mouseReady = () => locked || !canLock || state.kit;
+/* let the mouse go on purpose. Losing it any other way pauses the game */
+let letGo = false;
+export function freeMouse() {
+  lockHint();
+  if (!document.pointerLockElement) return;
+  letGo = true;
+  document.exitPointerLock();
+}
 export function grab() {
   if (!canLock || document.pointerLockElement === view) return;
   const ask = (opts) => {
@@ -116,9 +127,16 @@ export function initInput() {
   addEventListener('keydown', (e) => {
     if (!playing()) return;
     if (e.code !== 'Escape' && !e.metaKey) e.preventDefault();
-    if (e.repeat) return;
+    /* holding a key down repeats it: only useful for moving through the panel's lists */
+    if (e.repeat && !(state.kit && e.code.startsWith('Arrow'))) return;
+    if (state.kit && kitKey(e.code)) return;
     keys[e.code] = true;
     moves();
+    if (state.kit) {
+      /* the panel is open: walk and dodge, nothing else */
+      if (e.code === 'Space') state.me.dodge();
+      return;
+    }
     if (!FIXED.includes(e.code)) press(e.code, true);
     if (e.code === 'Space') state.me.dodge();
     if (e.code === 'Escape') pause();
@@ -140,6 +158,10 @@ export function initInput() {
   view.addEventListener('mousedown', (e) => {
     if (!playing()) return;
     e.preventDefault();
+    if (state.kit && e.button !== 2) {
+      closeKit();
+      return;
+    }
     if (!mouseReady()) {
       /* this click only captures the mouse; it does not also swing */
       grab();
@@ -168,7 +190,7 @@ export function initInput() {
     if (playing() || state.capturing) e.preventDefault();
   });
   addEventListener('mousemove', (e) => {
-    if (!playing() || !mouseReady()) return;
+    if (!playing() || !mouseReady() || state.kit) return;
     const k = 0.0021 * T.sens;
     state.pend[0] -= clamp(e.movementX, -300, 300) * k;
     state.pend[1] -= clamp(e.movementY, -300, 300) * k;
@@ -178,7 +200,7 @@ export function initInput() {
   addEventListener(
     'wheel',
     (e) => {
-      if (!playing()) return;
+      if (!playing() || state.kit) return;
       e.preventDefault();
       const n = performance.now();
       if (n - wheelT < 140 || abs(e.deltaY) < 2) return;
@@ -191,9 +213,13 @@ export function initInput() {
   );
   document.addEventListener('pointerlockchange', () => {
     const l = !!document.pointerLockElement;
-    if (locked && !l && playing()) pause();
+    if (locked && !l && playing() && !letGo) pause();
+    /* the panel was closed again before the mouse was free: take it back */
+    const again = !l && letGo && playing() && !state.kit;
+    if (!l) letGo = false;
     locked = l;
     lockHint();
+    if (again) grab();
   });
   document.addEventListener('pointerlockerror', lockHint);
   addEventListener('blur', () => {

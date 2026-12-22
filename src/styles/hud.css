@@ -265,6 +265,100 @@
   font-size: 14px;
   align-self: center;
 }
+#nextkit {
+  position: absolute;
+  left: 50%;
+  bottom: 66px;
+  transform: translateX(-50%);
+  background: #1b0d0fb0;
+  color: var(--gold);
+  padding: 3px 10px;
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+}
+#kit {
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(460px, calc(100vw - 40px));
+  max-height: min(640px, 76vh);
+  background: #7c0f1ff0;
+  padding: 14px 16px;
+  pointer-events: auto;
+  cursor: default;
+  text-shadow: none;
+  z-index: 3;
+}
+#kit:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#kit h2,
+#kit h3,
+#kit p {
+  margin: 0;
+}
+#kit h2 {
+  font-size: 22px;
+}
+#kit h3 {
+  font-size: 16px;
+}
+#kit p {
+  font-size: 15px;
+  line-height: 1.35;
+}
+#kit .cls {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+#kit .lists {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  overflow-y: auto;
+  align-items: start;
+}
+#kit .grp {
+  display: block;
+  margin: 8px 0 2px;
+  font-size: 13px;
+  color: var(--gold);
+}
+#kit button {
+  display: block;
+  width: 100%;
+  margin: 0 0 3px;
+  padding: 5px 8px;
+  border: 0;
+  background: #0003;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+#kit button:hover {
+  background: #0006;
+}
+#kit button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+#kit button[aria-pressed='true'] {
+  background: #fff;
+  color: #2a0a10;
+}
+#kit i {
+  font-style: normal;
+  opacity: 0.6;
+  margin-right: 5px;
+}
 #slots {
   position: absolute;
   left: 50%;

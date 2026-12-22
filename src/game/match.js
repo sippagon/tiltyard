@@ -13,6 +13,7 @@ import { moves } from '../input/input.js';
 import { buildModels } from '../render/model.js';
 import { yard } from '../render/scene.js';
 import { hudBuild } from '../ui/hud.js';
+import { closeKit } from '../ui/quickkit.js';
 
 const WINS = 3;
 /* ---------- Round state ---------- */
@@ -144,6 +145,18 @@ export function newRound() {
   }
   if (THREE && state.scene) buildModels();
   hudBuild();
+  closeKit();
+}
+/* you, into the fight at a spot with the loadout you chose, class included */
+export function rearm(x, z, yaw) {
+  const f = state.me;
+  f.cls = T.cls;
+  f.maxHp = CLASSES[T.cls].hp;
+  f.maxSt = CLASSES[T.cls].stamina;
+  f.respawn(x, z, yaw, [T.weapon, T.second]);
+  state.pend = [0, 0];
+  moves();
+  f.wantBlock = f.hold = false;
 }
 export function simStep(dt) {
   state.now += dt;
@@ -164,19 +177,11 @@ export function simStep(dt) {
     for (const f of state.fighters)
       if (f.dead && !ended && state.now > f.back) {
         const [x, z, yaw] = spot(f.team, f === state.me ? 2 : f.slot);
-        /* your loadout, class included, applies when you next spawn */
         if (f === state.me) {
-          f.cls = T.cls;
-          f.maxHp = CLASSES[T.cls].hp;
-          f.maxSt = CLASSES[T.cls].stamina;
-        }
-        f.respawn(x, z, yaw, f === state.me ? [T.weapon, T.second] : [f.home, 'short']);
-        if (f === state.me) {
-          state.pend = [0, 0];
+          rearm(x, z, yaw);
           $('banner').textContent = '';
-          moves();
-          state.me.wantBlock = state.me.hold = false;
-        }
+          closeKit();
+        } else f.respawn(x, z, yaw, [f.home, 'short']);
       }
     if (state.me.dead && !ended) $('banner').textContent = `Back in ${Math.ceil(state.me.back - state.now)}`;
     if (!ended && max(...state.score) >= GOAL) {

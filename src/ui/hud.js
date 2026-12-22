@@ -6,6 +6,7 @@ import { T } from '../core/settings.js';
 import { $, abs, clamp, hypot, max, wrap } from '../core/util.js';
 import { keyName } from '../input/bindings.js';
 import { drawLesson } from './feedback.js';
+import { kitName, kitWaits } from './quickkit.js';
 
 /* ---------- HUD ---------- */
 let bars = [];
@@ -126,6 +127,13 @@ export function hud() {
     hud.pk = pk;
     $('pickhint').innerHTML = pk;
     $('pickhint').hidden = !pk;
+  }
+  /* a loadout chosen but not carried yet */
+  const nx = !state.kit && kitWaits() ? `Next: ${kitName()}` : '';
+  if (nx !== hud.nx) {
+    hud.nx = nx;
+    $('nextkit').textContent = nx;
+    $('nextkit').hidden = !nx;
   }
   /* bleeding out */
   const bl = state.me.dead ? null : state.me.bleed,
