@@ -30,6 +30,7 @@
   <fieldset class="pick modes" id="modes" aria-label="Mode"></fieldset>
   <div id="duelopts"><h2>Opponent</h2><fieldset class="pick" id="foes" aria-label="Opponent"></fieldset>
    <div class="row"><label for="foew">They carry</label><select id="foew"></select></div></div>
+  <div id="siegeopts"><h2>Your side</h2><fieldset class="pick" id="sides" aria-label="Your side"></fieldset></div>
   <div id="battleopts"><div class="row"><label for="ff">Friendly fire, half damage</label><input type="checkbox" id="ff"></div></div>
   <p class="note" id="kitnote"></p>
   <div class="go"><button id="fight">Start</button></div>
@@ -86,6 +87,16 @@
    <dt>F</dt><dd>Kick: breaks a held block and stuns them long enough for one free attack. It doesn't stop a swing</dd>
    <dt>R</dt><dd>Jab: quick, and stops an enemy mid-windup. A block beats it</dd>
   </dl>
+  <h2>Castle siege</h2>
+  <dl>
+   <dt>Three objectives</dt><dd>The attackers push the ram to the gate and break it, take the courtyard, then kill the lord in his hall. Each one won adds time. The defenders win if the clock runs out</dd>
+   <dt>The ram</dt><dd>It rolls while more attackers than defenders stand beside it, faster with more of them. Equal numbers stop it</dd>
+   <dt>The courtyard</dt><dd>Outnumber them inside the ring to fill the bar. Equal numbers hold it still; more defenders win it back slowly</dd>
+   <dt>The lord</dt><dd>He has 600 health, which does not come back, and fights whoever comes near his throne</dd>
+   <dt>Overtime</dt><dd>At 0:00 the fight goes on for as long as attackers stay on the objective</dd>
+   <dt>When you fall</dt><dd>Your side comes back in groups, closer to the fight as it moves. Defenders wait longer. Choose another class while you wait</dd>
+   <dt>Gold marker</dt><dd>Where the objective is, and how far</dd>
+  </dl>
   <h2>Defence and tricks</h2>
   <dl>
    <dt>Right click</dt><dd>Block. Face the enemy or it fails</dd>
@@ -138,6 +149,8 @@
 <div id="hud" hidden>
  <div id="hurt"></div><div id="dot"></div>
  <div id="phase"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="38"/><circle class="fg" cx="60" cy="60" r="38" pathLength="100"/></svg><span></span></div>
+ <div id="goal" hidden><i></i><span></span></div>
+ <div id="news" aria-live="polite"></div>
  <div id="them"></div><div id="kills"></div><div id="dir"></div><svg id="mark" viewBox="0 0 34 34" stroke-width="3.5" stroke-linecap="round"><path d="M4 4l8 8M30 4l-8 8M4 30l8-8M30 30l-8-8"/></svg><div id="ico"><svg viewBox="0 0 46 52"><path id="ishield" d="M3 5Q23 9 23 2Q23 9 43 5V25Q43 42 23 50Q3 42 3 25Z" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path id="isign" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></div><div id="feed"></div><div id="banner" class="big"></div>
  <div id="lesson" hidden></div>
  <div id="pickhint" hidden></div>

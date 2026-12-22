@@ -265,6 +265,122 @@
   font-size: 14px;
   align-self: center;
 }
+#siege {
+  background: #1b0d0fb0;
+  padding: 8px 14px 9px;
+  text-align: left;
+}
+#siege .top,
+#siege .low {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+#siege .task {
+  font-size: 20px;
+}
+#siege .clock {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+#siege .clock.late {
+  color: var(--gold);
+}
+#siege .bar {
+  height: 14px;
+  margin: 4px 0 6px;
+}
+#siege .bar i {
+  background: #d8323f;
+}
+#siege .bar.blue i {
+  background: #3f8bd8;
+}
+#siege .bar.stuck i {
+  background: #d9a521;
+}
+#siege .bar.here {
+  outline: 2px solid var(--gold);
+}
+#siege .low {
+  font-size: 15px;
+  font-weight: 700;
+}
+#siege .how {
+  text-align: right;
+}
+#siege .pips {
+  display: flex;
+  gap: 5px;
+}
+#siege .pips i {
+  width: 22px;
+  height: 7px;
+  background: #fff4;
+}
+#siege .pips .now {
+  background: #fff;
+}
+#siege .pips .won {
+  background: var(--gold);
+}
+#goal {
+  position: absolute;
+  left: 0;
+  top: 0;
+  text-align: center;
+  font-weight: 800;
+  font-size: 15px;
+}
+#goal i {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 2px auto 6px;
+  background: var(--gold);
+  border: 2px solid #2a0a10;
+  transform: rotate(45deg);
+}
+#goal span {
+  display: block;
+}
+#goal.off {
+  opacity: 0.75;
+}
+#news {
+  position: absolute;
+  inset: 24% 0 auto;
+  text-align: center;
+  opacity: 0;
+}
+#news b {
+  display: block;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+#news span {
+  font-size: 20px;
+  font-weight: 700;
+}
+#news.on {
+  animation: news 4.2s ease-out;
+}
+@keyframes news {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  7%,
+  78% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 #nextkit {
   position: absolute;
   left: 50%;
@@ -280,16 +396,19 @@
 #kit {
   position: absolute;
   right: 20px;
-  top: 50%;
-  transform: translateY(-50%);
+  top: 128px;
   width: min(460px, calc(100vw - 40px));
-  max-height: min(640px, 76vh);
+  max-height: min(640px, calc(100vh - 210px));
   background: #7c0f1ff0;
   padding: 14px 16px;
   pointer-events: auto;
   cursor: default;
   text-shadow: none;
   z-index: 3;
+}
+/* messages in the middle make room for the panel */
+#hud:has(#kit:not([hidden])) :is(#banner, #news) {
+  right: 480px;
 }
 #kit:not([hidden]) {
   display: flex;

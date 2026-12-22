@@ -7,6 +7,7 @@ import { T } from '../core/settings.js';
 import { $, hypot, max, min, wrap } from '../core/util.js';
 import { LESSONS } from '../game/lessons.js';
 import { openKit } from './quickkit.js';
+import { siegeNews } from './siegehud.js';
 import { bleed, pool } from '../render/gore.js';
 import { burst } from '../render/scene.js';
 
@@ -95,6 +96,7 @@ function wounded(e) {
   thud(0.6);
 }
 export function react() {
+  if (state.siege) siegeNews();
   for (const e of state.events) {
     const mine = e.f === state.me,
       onme = e.d === state.me,

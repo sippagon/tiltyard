@@ -4,18 +4,26 @@ import { bearing } from '../combat/hits.js';
 import { GOAL, WEAPONS, WIND } from '../combat/weapons.js';
 import { T } from '../core/settings.js';
 import { $, abs, clamp, hypot, max, wrap } from '../core/util.js';
+import { blocked } from '../game/world.js';
 import { keyName } from '../input/bindings.js';
 import { drawLesson } from './feedback.js';
 import { kitName, kitWaits } from './quickkit.js';
+import { siegeHud, siegePanel } from './siegehud.js';
 
 /* ---------- HUD ---------- */
 let bars = [];
 export function hudBuild() {
   const war = FOES[T.foe].battle;
+  $('goal').hidden = true;
+  $('news').classList.remove('on');
   $('banner').textContent = '';
   $('kills').textContent = '';
   $('them').innerHTML =
-    (war ? '<div id="teams"><b></b><small>first to ' + GOAL + '</small><b></b></div>' : '') +
+    (state.siege
+      ? siegePanel()
+      : war
+        ? '<div id="teams"><b></b><small>first to ' + GOAL + '</small><b></b></div>'
+        : '') +
     (war ? [0] : state.fighters.slice(1))
       .map(
         () =>
@@ -46,15 +54,18 @@ export function hud() {
   const war = FOES[T.foe].battle;
   let aim = null;
   if (war) {
-    const t = $('teams').children;
-    t[0].textContent = state.score[0];
-    t[2].textContent = state.score[1];
+    if (state.siege) siegeHud();
+    else {
+      const t = $('teams').children;
+      t[0].textContent = state.score[0];
+      t[2].textContent = state.score[1];
+    }
     let bs = 0.3;
     for (const f of state.fighters)
       if (f.team !== state.me.team && !f.dead) {
         const l = hypot(f.x - state.me.x, f.z - state.me.z),
           g = abs(wrap(bearing(state.me, f) - state.me.yaw));
-        if (l < 22 && g + l * 0.004 < bs) {
+        if (l < 22 && g + l * 0.004 < bs && !blocked(state.me.x, state.me.z, f.x, f.z)) {
           bs = g + l * 0.004;
           aim = f;
         }

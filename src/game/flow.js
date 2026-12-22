@@ -7,6 +7,7 @@ import { $ } from '../core/util.js';
 import { newMatch } from './match.js';
 import { grab, keys, mb, moves, view } from '../input/input.js';
 import { modeName, show } from '../ui/menu.js';
+import { siegeEnd } from '../ui/siegehud.js';
 import { closeKit } from '../ui/quickkit.js';
 
 export function play(fresh) {
@@ -34,11 +35,13 @@ export function pause() {
   view.style.cursor = '';
   document.exitPointerLock?.();
   $('menu').hidden = false;
-  $('psub').textContent = FOES[T.foe].battle
-    ? `Team battle. Red ${state.score[0]}, blue ${state.score[1]}`
-    : FOES[T.foe].practice
-      ? 'Training'
-      : `${modeName()}. Rounds ${state.rounds[0]} : ${state.rounds[1]}`;
+  $('psub').textContent = state.siege
+    ? `Castle siege. You ${T.side}`
+    : FOES[T.foe].battle
+      ? `Team battle. Red ${state.score[0]}, blue ${state.score[1]}`
+      : FOES[T.foe].practice
+        ? 'Training'
+        : `${modeName()}. Rounds ${state.rounds[0]} : ${state.rounds[1]}`;
   show('pause', true);
 }
 export function over() {
@@ -50,20 +53,33 @@ export function over() {
   $('menu').hidden = false;
   const w = state.matchOver > 0,
     war = FOES[T.foe].battle;
-  $('overt').textContent = war ? (w ? 'Red wins' : 'Blue wins') : w ? 'Victory' : 'Defeat';
-  $('overs').textContent = war
-    ? `${state.score[0]} to ${state.score[1]} kills. You: ${state.me.kills} kills, ${state.me.deaths} deaths.`
-    : `${modeName()}, rounds ${state.rounds[0]} : ${state.rounds[1]}. Matches won ${T.wins}, lost ${T.losses}.`;
+  const siege = state.siege && siegeEnd(),
+    kd = `You: ${state.me.kills} kills, ${state.me.deaths} deaths`;
+  $('overt').textContent = siege
+    ? siege.title
+    : war
+      ? w
+        ? 'Red wins'
+        : 'Blue wins'
+      : w
+        ? 'Victory'
+        : 'Defeat';
+  $('overs').textContent = siege
+    ? `${siege.text} ${kd}, ${Math.round(state.me.held)} seconds on the objective.`
+    : war
+      ? `${state.score[0]} to ${state.score[1]} kills. ${kd}.`
+      : `${modeName()}, rounds ${state.rounds[0]} : ${state.rounds[1]}. Matches won ${T.wins}, lost ${T.losses}.`;
   const b = $('board');
   b.hidden = !war;
   if (war) {
     b.innerHTML =
-      '<tr><th>Fighter</th><th>Weapon</th><th>Kills</th><th>Deaths</th></tr>' +
+      '<tr><th>Fighter</th><th>Weapon</th><th>Kills</th><th>Deaths</th>' +
+      (siege ? '<th>Objective</th></tr>' : '</tr>') +
       [...state.fighters]
         .sort((a, c) => c.kills - a.kills || a.deaths - c.deaths)
         .map(
           (f) =>
-            `<tr class="t${f.team}${f === state.me ? ' me' : ''}"><td>${f.name}</td><td>${WEAPONS[f.slots[0]].n}</td><td>${f.kills}</td><td>${f.deaths}</td></tr>`,
+            `<tr class="t${f.team}${f === state.me ? ' me' : ''}"><td>${f.name}</td><td>${WEAPONS[f.slots[0]].n}</td><td>${f.kills}</td><td>${f.deaths}</td>${siege ? `<td>${f.lord ? '' : Math.round(f.held) + ' s'}</td>` : ''}</tr>`,
         )
         .join('');
   }

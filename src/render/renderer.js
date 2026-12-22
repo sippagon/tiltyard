@@ -7,7 +7,7 @@ import { $, PI, abs, calm, clamp, cos, ease, hypot, lerp, max, min, fxRnd, sin }
 import { Model, refit } from './model.js';
 import { drawGore } from './gore.js';
 import { followSun, mat } from './scene.js';
-import { reach } from '../game/world.js';
+import { blocked, reach } from '../game/world.js';
 import { drawDrops } from './drops.js';
 import { present, renderScale } from './post.js';
 
@@ -197,6 +197,26 @@ function chase(dt, shake, fa) {
   for (const m of state.models)
     if (m.f !== f && !m.f.dead && hypot(m.f.x - x, m.f.z - z) < 0.6) m.g.visible = false;
 }
+/* On a map, can the camera (where it was last frame) see a fighter, or the shadow it casts? Those it
+   cannot are neither posed nor drawn. Generous, so nobody pops in at the edge of the view or a wall */
+const SPARE = 3.5;
+function inSight(f) {
+  if (!state.map) return true;
+  const c = state.cam,
+    { x, z } = c.position,
+    dx = f.x - x,
+    dz = f.z - z,
+    l = hypot(dx, dz);
+  if (l < 5) return true;
+  const sy = sin(c.rotation.y),
+    cy = cos(c.rotation.y),
+    ahead = -(dx * sy + dz * cy),
+    across = abs(dx * cy - dz * sy);
+  if (ahead < -SPARE || across - ahead * Math.tan((c.fov * PI) / 360) * c.aspect > SPARE) return false;
+  const ox = (-dz / l) * 1.2,
+    oz = (dx / l) * 1.2;
+  return !blocked(x, z, f.x, f.z) || !blocked(x, z, f.x + ox, f.z + oz) || !blocked(x, z, f.x - ox, f.z - oz);
+}
 export function render(dt, t) {
   if (!$('menu').hidden && state.screen === 'loadout') {
     fit();
@@ -238,7 +258,9 @@ export function render(dt, t) {
     tp = T.view === 'tp' && !menu;
   state.models.forEach((m, i) => {
     if (m.cls !== m.f.cls) m = refit(i);
-    const v = m.own ? !menu && !tp : m.tp ? tp : true;
+    const v = m.own ? !menu && !tp : m.tp ? tp : menu || m.f === state.me || inSight(m.f);
+    /* back in sight: its sword's trail starts afresh, not from where it was last seen */
+    if (v && !m.g.visible) m.hist = [];
     m.g.visible = v;
     if (v) m.draw(state.mode === 'play' ? dt : 0);
   });
@@ -248,6 +270,10 @@ export function render(dt, t) {
     state.cam.clearViewOffset();
     state.cam.position.set(f.x + sin(t * 0.12) * 0.5, 1.45, f.z + (FOES[T.foe].battle ? 4 : 3.1));
     state.cam.rotation.set(-0.07, sin(t * 0.12) * 0.16, 0);
+    if (state.siege) {
+      state.cam.position.set(5 + sin(t * 0.12), 2.6, 52);
+      state.cam.rotation.set(-0.02, 0.22 + sin(t * 0.12) * 0.05, 0);
+    }
     state.cam.setViewOffset(w, h, wide ? -min(540, w * 0.55) / 2 : 0, wide ? 0 : h * 0.34, w, h);
   } else {
     if (state.cam.view) state.cam.clearViewOffset();

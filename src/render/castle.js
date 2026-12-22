@@ -320,6 +320,9 @@ export function buildCastle(G, inst, put) {
     ring = new THREE.Mesh(new THREE.RingGeometry(map.ring.r - 0.16, map.ring.r, 64), ringM);
   ring.rotation.x = -PI / 2;
   ring.position.set(map.ring.x, 0.025, map.ring.z);
+  /* drawn from the first frame on, unseen: its shader is then ready, with no hitch when it appears */
+  ring.frustumCulled = false;
+  ringM.depthWrite = false;
   G.add(ring);
 
   const M = new THREE.Color();
@@ -345,8 +348,8 @@ export function buildCastle(G, inst, put) {
         p.position.y = gk * 0.12;
       });
       hall.forEach((p, i) => (p.rotation.y = (i ? -1 : 1) * ease(since(h)) * 1.75));
-      ring.visible = m.stage === 1;
-      if (ring.visible) ringM.color.copy(M.set(m.tint || '#f2ead6'));
+      ringM.opacity = m.stage === 1 ? 1 : 0;
+      ringM.color.copy(M.set(m.tint || '#f2ead6'));
       state.cheer = max(0, state.cheer - 0.006);
       for (let i = 0; i < N; i++) {
         const [x, y, q, p] = men[i],

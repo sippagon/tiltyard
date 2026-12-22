@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added
+
+- **Castle siege,** modelled on Chivalry 2's Team Objective: 8 v 8, attack or defend. Push the ram to the
+  gate and break it, take the courtyard, kill the lord in his hall, against the clock, with overtime.
+  Fighters come back in groups at a spawn that moves with the fight. A new map with a road, curtain
+  wall, courtyard and great hall; walls stop fighters, blades, throws and the camera. A panel shows
+  the task, clock and progress, a marker points to the objective, and the scoreboard adds seconds on
+  the objective.
+
 ### Changed
 
 - **Quick loadout:** press B during a fight to change class and weapons without pausing, with the mouse

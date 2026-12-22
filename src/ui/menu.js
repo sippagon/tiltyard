@@ -20,10 +20,15 @@ const GORE = [
 const MODES = [
   ['duel', 'Duel', 'One opponent. First to 3 rounds'],
   ['pair', 'Outnumbered', 'Two squires at once. First to 3 rounds'],
+  ['siege', 'Castle siege', '8 v 8. Ram the gate, take the courtyard, kill the lord'],
   ['battle', 'Team battle', '5 v 5 with respawns. First team to 30 kills'],
   ['practice', 'Training', 'A partner teaches one move at a time'],
 ];
-export const modeOf = () => (['battle', 'pair', 'practice'].includes(T.foe) ? T.foe : 'duel'),
+const SIDES = [
+  ['attack', 'Attack', 'Break in and kill the lord before time runs out'],
+  ['defend', 'Defend', 'Hold them off until time runs out'],
+];
+export const modeOf = () => (['siege', 'battle', 'pair', 'practice'].includes(T.foe) ? T.foe : 'duel'),
   modeName = () => MODES.find((m) => m[0] === modeOf())[1];
 let home = 'main';
 export function show(n, root) {
@@ -100,7 +105,8 @@ const loadoutLists = () => {
 const modeUI = () => {
   const m = modeOf();
   $('duelopts').hidden = m !== 'duel';
-  $('battleopts').hidden = m !== 'battle';
+  $('battleopts').hidden = m !== 'battle' && m !== 'siege';
+  $('siegeopts').hidden = m !== 'siege';
 };
 const backdrop = () => {
   if (state.mode === 'menu') {
@@ -186,6 +192,7 @@ export function initMenu() {
   radio('gfx', 'gfx', QUALITY, T.gfx);
   radio('gore', 'gore', GORE, T.gore);
   radio('modes', 'mode', MODES, modeOf());
+  radio('sides', 'side', SIDES, T.side);
   radio(
     'foes',
     'foe',
@@ -209,6 +216,11 @@ export function initMenu() {
     T.foe = e.target.value === 'duel' ? T.lvl : e.target.value;
     save();
     modeUI();
+    backdrop();
+  });
+  $('sides').addEventListener('change', (e) => {
+    T.side = e.target.value;
+    save();
     backdrop();
   });
   $('foes').addEventListener('change', (e) => {

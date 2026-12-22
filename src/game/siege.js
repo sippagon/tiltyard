@@ -19,7 +19,7 @@ import { RAM } from './maps/siege.js';
 export const STAGES = 3;
 export const RULES = {
   /* seconds each stage adds to the clock, and the pause before a stage opens */
-  clock: [210, 180, 150],
+  clock: [220, 180, 150],
   gap: 5,
   /* seconds between respawns, for [attackers, defenders] in each stage. The defenders come back close
      to what they defend, so they wait longer */
@@ -30,7 +30,7 @@ export const RULES = {
   ],
   /* the ram: metres a second for one, two and three or more attackers over the defenders' number,
      how near counts, and blows to break the gate with the seconds between them */
-  push: [0.8, 1.1, 1.4],
+  push: [0.85, 1.15, 1.45],
   near: 2.5,
   blows: 4,
   blow: 3,

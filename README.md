@@ -55,12 +55,16 @@ src/
   ai/brain.js           enemy AI, which plays by the same rules as the player
   game/
     match.js            rounds, spawning, the per-tick simulation step
+    world.js            the ground's shape: edges, walls, sight lines, ways round
+    maps/siege.js       the castle siege's map, as data
+    siege.js            the castle siege: objectives, clock, respawns, where the AI goes
     loop.js             fixed-step loop (advance) and requestAnimationFrame (frame)
     flow.js             play, pause and match-over transitions
     lessons.js          training mode lessons
   audio/sound.js        Web Audio synthesis (clangs, thuds, grunts)
   render/
     scene.js            renderer, lighting, arena, crowd, particles
+    castle.js           the castle siege's scenery, ram and doors
     model.js            posing the fighters: limb solving, weapons, severed parts, sword trails
     body.js             the bodies: helms, armour, limbs and cloth, one set per class
     gore.js             blood drops, stains, pools and severed parts lying about
@@ -75,6 +79,7 @@ src/
     controls.js         key rebinding screen
     hud.js              in-match HUD
     quickkit.js         changing class and weapons during a fight
+    siegehud.js         the castle siege's panel, marker and messages
     feedback.js         turns game events into sound, particles and on-screen messages
   input/
     bindings.js         default key bindings, saved bindings, key names
@@ -110,6 +115,19 @@ Class abilities (Leaping Strike, Sprint Charge, Tackle) and class looks are not 
 Press B in a fight to change class and weapons (`ui/quickkit.js`). The panel writes the same settings as
 the Loadout screen, and `rearm` in `game/match.js` reads them when you respawn. While `state.kit` is
 true the mouse is free but the fight goes on; releasing the mouse any other way still pauses.
+
+## Castle siege
+
+Chivalry 2's Team Objective gives one side a series of objectives against the clock. Its timings are not
+published, so all of ours are in `RULES` in `game/siege.js`, tuned on computer-only matches: in 40 of them the attackers won 23, and matches took 3½ to 10 minutes (7 is typical).
+
+- `game/world.js` answers every question about the ground: may I stand here (`confine`), is there a wall
+  between (`blocked`), how far to the wall (`reach`), which way round (`route`). With `state.map` null it is
+  the round yard, with exactly the old arithmetic.
+- `game/maps/siege.js` is the map as data; `render/castle.js` draws it.
+- `game/siege.js` runs the match in `state.siege` and says where computer fighters go (`post`) and whom they
+  bother with (`cares`). `Brain.march` takes them there; near an enemy the usual fighting code takes over.
+- `ui/siegehud.js` draws the panel and marker and announces what `state.said` reports.
 
 ## Disarm
 
@@ -205,7 +223,11 @@ frame by about 1.2 ms in a same-session comparison. Limbs move independently, so
 still 22–25 meshes; drawing all fighters' limbs as instanced meshes would be the next step if more
 fighters are added.
 
-Shadows use one 2048² map over the arena. Even in the battle arena that is 2.3 cm per shadow
+The castle siege draws up to about 820 calls with 17 fighters: our side of a frame takes about 5 ms in the
+middle and 12 ms at the 99th percentile on the same laptop, against 4 and 9 for the 5 v 5. Fighters the
+camera cannot see (behind it, or behind a wall) are neither posed nor drawn.
+
+Shadows use one 2048² map over the arena; in the siege it covers 44 m around the camera. Even in the battle arena that is 2.3 cm per shadow
 texel, which is crisp enough that making the shadow area follow the player was not needed.
 
 ## Checking a change keeps the game identical

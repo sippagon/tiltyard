@@ -229,7 +229,7 @@ function decided(red) {
   ended = state.now + 3.5;
   state.matchOver = red ? 1 : -1;
   state.cheer = 1;
-  $('banner').textContent = red ? 'Red wins' : 'Blue wins';
+  $('banner').textContent = state.siege ? (red ? 'Victory' : 'Defeat') : red ? 'Red wins' : 'Blue wins';
 }
 /* nobody stands inside anybody else */
 function apart() {
