@@ -204,6 +204,7 @@ export function strike(a, d, zone, p, haft) {
     zone,
     n: Math.round(n),
     k: A.k,
+    w: a.w,
     man,
     around: d.state === 'block',
     mode: A.mode,

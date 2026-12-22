@@ -4,7 +4,8 @@ import { Fighter } from '../combat/fighter.js';
 import { FOES } from '../combat/foes.js';
 import { T } from '../core/settings.js';
 import { $, PI, abs, calm, clamp, cos, ease, hypot, lerp, max, min, fxRnd, sin } from '../core/util.js';
-import { Model } from './model.js';
+import { Model, refit } from './model.js';
+import { drawGore } from './gore.js';
 import { mat } from './scene.js';
 import { drawDrops } from './drops.js';
 import { present, renderScale } from './post.js';
@@ -64,6 +65,7 @@ function preview(dt, t) {
         z: 0,
         team: 9,
         w: T.weapon,
+        cls: T.cls,
         name: 'preview',
       }),
       m = new Model(f, false);
@@ -76,6 +78,15 @@ function preview(dt, t) {
       next: 1.2,
       k: 0,
     };
+  }
+  if (pv.f.cls !== T.cls) {
+    /* another class, another body */
+    pv.sc.remove(pv.m.g);
+    pv.m.free();
+    pv.f.cls = T.cls;
+    pv.m = new Model(pv.f, false);
+    state.scene.remove(pv.m.g);
+    pv.sc.add(pv.m.g);
   }
   const { f, m, sc } = pv;
   const want = state.pvWant || T.weapon;
@@ -114,6 +125,75 @@ function preview(dt, t) {
   }
   present(sc, state.cam);
 }
+/* Third person, after Chivalry 2: close behind the right shoulder, the fighter left of centre and the
+   crosshair clear. (Its camera numbers are not published; these were set by eye.)
+   - The camera swings round a point by the shoulder, so looking up or down keeps the fighter framed.
+   - Turning is exact, but the camera's place trails a moving fighter a little, falls back in a sprint
+     and closes in to aim a throw.
+   - It is turned inward so the crosshair marks what a blow or throw straight ahead reaches at AT.
+   - The ground, the fence and people standing in the way push it in rather than block the view. */
+const AT = 6,
+  SIDE = 0.64;
+let seat = null;
+function chase(dt, shake, fa) {
+  const f = state.me,
+    k = (r) => 1 - Math.exp(-r * dt),
+    aim = !calm && f.state === 'aim' ? 1 : 0;
+  if (!seat || hypot(seat.x - f.x, seat.z - f.z) > 1.5)
+    seat = { x: f.x, z: f.z, y: 1.62, d: T.camd, side: SIDE, a: 0 };
+  seat.x = lerp(seat.x, f.x, k(24));
+  seat.z = lerp(seat.z, f.z, k(24));
+  seat.y = lerp(seat.y, 1.62 - 0.46 * f.crouch, k(10));
+  seat.side = lerp(seat.side, SIDE + 0.3 * max(0, 1 - seat.d / T.camd), k(7));
+  if (f.dead) {
+    /* circle the body, looking down at it */
+    seat.a += dt * 0.22;
+    const y = f.yaw + seat.a,
+      d = lerp(T.camd, 3.4, fa),
+      h = lerp(1.9, 1.75, fa);
+    state.cam.position.set(seat.x + sin(y) * d, h, seat.z + cos(y) * d);
+    state.cam.rotation.set(-Math.atan2(h - lerp(1.3, 0.3, fa), d), y, 0);
+    return;
+  }
+  seat.a = 0;
+  const sy = sin(f.yaw),
+    cy = cos(f.yaw),
+    cp = cos(f.pitch),
+    dir = [-sy * cp, sin(f.pitch), -cy * cp],
+    px = seat.x + cy * seat.side,
+    pz = seat.z - sy * seat.side,
+    py = seat.y + 0.2;
+  let want = T.camd + (calm ? 0 : 0.2 * f.an.run) - 0.4 * aim;
+  /* down to the ground */
+  if (dir[1] > 0) want = min(want, (py - 0.22) / dir[1]);
+  /* back to the fence */
+  const R = state.ARENA + 0.45,
+    b = px * dir[0] + pz * dir[2],
+    q = dir[0] ** 2 + dir[2] ** 2,
+    c = px * px + pz * pz - R * R;
+  if (c < 0 && q > 0.001) want = min(want, (b + Math.sqrt(b * b - q * c)) / q);
+  want = max(0.55, want);
+  /* in at once, back out gently */
+  seat.d = want < seat.d ? lerp(seat.d, want, k(22)) : lerp(seat.d, want, k(4));
+  const x = px - dir[0] * seat.d,
+    y = max(0.2, py - dir[1] * seat.d),
+    z = pz - dir[2] * seat.d,
+    /* what the fighter is aiming at, from the eye */
+    ax = f.x + dir[0] * AT - x,
+    ay = 1.62 - 0.5 * f.crouch + dir[1] * AT - y,
+    az = f.z + dir[2] * AT - z,
+    H = f.hitA ? f.hitA.amp * min(1, f.hitA.t / 0.04) * Math.exp(-f.hitA.t * 8) : 0,
+    j = () => (fxRnd() - 0.5) * 0.022 * shake;
+  state.cam.position.set(x, y, z);
+  state.cam.rotation.set(
+    Math.atan2(ay, hypot(ax, az)) + j(),
+    Math.atan2(-ax, -az) + j(),
+    calm || !H ? 0 : -(f.hitA.x * cy - f.hitA.z * sy) * H * 0.05,
+  );
+  /* someone standing right at the camera is left out of the picture */
+  for (const m of state.models)
+    if (m.f !== f && !m.f.dead && hypot(m.f.x - x, m.f.z - z) < 0.6) m.g.visible = false;
+}
 export function render(dt, t) {
   if (!$('menu').hidden && state.screen === 'loadout') {
     fit();
@@ -147,12 +227,14 @@ export function render(dt, t) {
   }
   state.crowd.tick(t);
   drawDrops();
+  drawGore(state.mode === 'play' ? dt : 0);
   const w = innerWidth,
     h = innerHeight;
   fit();
   const menu = state.mode === 'menu' || state.mode === 'over',
     tp = T.view === 'tp' && !menu;
-  state.models.forEach((m) => {
+  state.models.forEach((m, i) => {
+    if (m.cls !== m.f.cls) m = refit(i);
     const v = m.own ? !menu && !tp : m.tp ? tp : true;
     m.g.visible = v;
     if (v) m.draw(state.mode === 'play' ? dt : 0);
@@ -203,23 +285,8 @@ export function render(dt, t) {
         state.cam.rotation.x += (k.x * s2 + k.z * c) * H * 0.09;
       }
     }
-    /* third person: behind the right shoulder, looking where you look */
-    if (tp) {
-      const p = state.me.pitch,
-        cp = cos(p),
-        fx = -sin(state.me.yaw) * cp,
-        fy = sin(p),
-        fz = -cos(state.me.yaw) * cp,
-        rx = cos(state.me.yaw),
-        rz = -sin(state.me.yaw),
-        dd = 2.9;
-      state.cam.position.set(
-        state.me.x - fx * dd + rx * 0.78,
-        max(0.3, lerp(1.62 - 0.42 * state.me.crouch, 0.5, fa) + 0.5 - fy * dd),
-        state.me.z - fz * dd + rz * 0.78,
-      );
-      state.cam.rotation.set(p + (fxRnd() - 0.5) * 0.02 * s, state.me.yaw + (fxRnd() - 0.5) * 0.02 * s, 0);
-    }
+    if (tp) chase(dt, s, fa);
+    else seat = null;
   }
   present(state.scene, state.cam);
 }

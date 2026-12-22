@@ -11,6 +11,11 @@ import { keyName } from '../input/bindings.js';
 import { drawBinds } from './controls.js';
 
 /* ---------- Menu ---------- */
+const GORE = [
+  ['full', 'Full', 'Blood, and killing blows can sever heads and limbs'],
+  ['blood', 'Blood only', 'Nobody comes apart'],
+  ['off', 'Off', 'No blood at all'],
+];
 const MODES = [
   ['duel', 'Duel', 'One opponent. First to 3 rounds'],
   ['pair', 'Outnumbered', 'Two squires at once. First to 3 rounds'],
@@ -114,7 +119,9 @@ const fmt = (v, k) =>
     ? `${v > 0 ? '+' : ''}${Math.round(v * 1000)} ms`
     : k === 'fov'
       ? Math.round(v) + '°'
-      : Math.round(v * 100) + '%';
+      : k === 'camd'
+        ? v.toFixed(1) + ' m'
+        : Math.round(v * 100) + '%';
 const sliders = (id, list) => {
   $(id).innerHTML = list
     .map(
@@ -176,6 +183,7 @@ export function initMenu() {
   if (!['fp', 'tp'].includes(T.view)) T.view = 'fp';
   if (!QUALITY.some(([k]) => k === T.gfx)) T.gfx = 'auto';
   radio('gfx', 'gfx', QUALITY, T.gfx);
+  radio('gore', 'gore', GORE, T.gore);
   radio('modes', 'mode', MODES, modeOf());
   radio(
     'foes',
@@ -255,6 +263,10 @@ export function initMenu() {
   sync();
   $('views').addEventListener('change', (e) => {
     T.view = e.target.value;
+    save();
+  });
+  $('gore').addEventListener('change', (e) => {
+    T.gore = e.target.value;
     save();
   });
   $('gfx').addEventListener('change', (e) => {

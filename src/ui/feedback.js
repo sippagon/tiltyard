@@ -2,10 +2,12 @@ import { state } from '../core/state.js';
 import { clang, grunt, hiss, place, thud, tone } from '../audio/sound.js';
 import { FOES } from '../combat/foes.js';
 import { bearing } from '../combat/hits.js';
+import { flies } from '../combat/throw.js';
 import { WEAPONS } from '../combat/weapons.js';
 import { T } from '../core/settings.js';
 import { $, hypot, max, min, wrap } from '../core/util.js';
 import { LESSONS } from '../game/lessons.js';
+import { bleed, pool } from '../render/gore.js';
 import { burst } from '../render/scene.js';
 
 /* ---------- Events to feedback ---------- */
@@ -64,6 +66,34 @@ function jolt(f, by, amp) {
     l = hypot(dx, dz) || 1;
   for (const m of state.models) if (m.f === f) m.jolt = { t: state.now, x: dx / l, z: dz / l, amp };
 }
+/* blood where a blow lands. The one that kills with an edge can take off what it hit; blunt weapons
+   and points never do */
+function wounded(e) {
+  const w = WEAPONS[e.w],
+    edged = w.dt !== 'blunt',
+    dead = e.d.dead,
+    swept = e.k !== 'stab' && !(e.k === 'slash' && w.y?.low) && !(e.thrown && flies(e.w));
+  if (e.haft || T.gore === 'off') {
+    burst(e.p, 6, '#c7ab7c', 3.4, 1.1, e.dir);
+    return;
+  }
+  bleed(e.p, Math.round((edged ? 12 : 5) + e.n * (edged ? 0.22 : 0.1) + (dead ? 16 : 0)), 3.2, e.dir);
+  for (const m of state.models) {
+    if (m.f === e.d) m.stain(e.p, edged ? 7 : 4);
+    if (m.f === e.f && !e.thrown) m.bloodied(min(1, (m.gory || 0) + (edged ? 0.6 : 0.3)));
+  }
+  if (!dead) return;
+  pool(e.d);
+  if (T.gore !== 'full' || !edged || !swept) return;
+  const d = e.d,
+    /* which side it struck: 0 the right, 1 the left */
+    i = (e.p[0] - d.x) * Math.cos(d.yaw) - (e.p[2] - d.z) * Math.sin(d.yaw) > 0 ? 0 : 1,
+    kind = e.zone === 'head' ? 'head' : e.zone === 'legs' ? 'leg' : 'arm';
+  /* you have a body for each view; the one seen from outside loses the part */
+  for (const m of state.models) if (m.f === d && !m.own) m.sever(kind, i, e.dir);
+  hiss(1400, 300, 0.2, 0.5);
+  thud(0.6);
+}
 export function react() {
   for (const e of state.events) {
     const mine = e.f === state.me,
@@ -92,7 +122,7 @@ export function react() {
     if (e.type === 'hit') {
       thud(e.haft ? 0.3 : 0.55);
       hiss(2600, 700, 0.12, 0.25);
-      burst(e.p, e.haft ? 6 : 16, e.haft ? '#c7ab7c' : '#8e0e18', 3.4, 1.1, e.dir);
+      wounded(e);
       fz(e.heavy || e.zone === 'head' ? 0.12 : 0.08);
       if (us) state.cheer = min(1, state.cheer + 0.35);
       if (mine) {

@@ -61,7 +61,9 @@ src/
   audio/sound.js        Web Audio synthesis (clangs, thuds, grunts)
   render/
     scene.js            renderer, lighting, arena, crowd, particles
-    model.js            fighter models, weapons, limb solving, sword trails
+    model.js            posing the fighters: limb solving, weapons, severed parts, sword trails
+    body.js             the bodies: helms, armour, limbs and cloth, one set per class
+    gore.js             blood drops, stains, pools and severed parts lying about
     renderer.js         per-frame camera and drawing, loadout preview
     interp.js           smooth drawing between fixed fight steps at any refresh rate
     post.js             finishing pass: brush filter, ink outlines, grading, grain; quality levels
@@ -139,6 +141,12 @@ The look is cel-shaded and painterly:
 - **Painted textures.** `render/paint.js` paints the sky, ground, pavilion cloth and castle
   stone with brush strokes on a canvas at start-up. Each uses its own seed, so the world looks the
   same on every visit. There are no image files.
+- **Bodies.** `render/body.js` builds each class from parts with colours baked into the vertices, so
+  a head or limb is one mesh however many pieces it has. Only the surcoat has a texture, painted
+  per fighter so blood can be painted onto it.
+- **Blood.** `render/gore.js` draws all drops and stains as two instanced meshes. It uses `fxRnd` and
+  the fight never reads it. Severing happens on killing blows only; losing a limb and fighting on,
+  as in Chivalry 2, is not in.
 - **Finishing pass.** `render/post.js` draws the scene off-screen, then one full-screen shader
   inks outlines from depth, tone-maps, grades the colour, and adds paper grain and a vignette. On
   High it first applies a brush (Kuwahara) filter.

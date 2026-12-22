@@ -4,12 +4,16 @@ import { state } from '../core/state.js';
 import { FOES } from '../combat/foes.js';
 import { blend } from '../combat/poses.js';
 import { T } from '../core/settings.js';
-import { PI, abs, clamp, cos, ease, hypot, lerp, max, min, sin, sqrt } from '../core/util.js';
+import { PI, abs, clamp, cos, ease, fxRnd, hypot, lerp, max, min, sin, sqrt } from '../core/util.js';
 import { V, mat, tex } from './scene.js';
 import { buildArms } from './arms.js';
+import { CLOTH, buildHead, buildLimbs, buildSkirt, buildTorso, paintCoat, paintMat, wound } from './body.js';
+import { clearGore, spout, throwPiece } from './gore.js';
 
+const RED = new THREE.Color('#7c0d16');
 /* A body drawn from points: limbs stretch between joints solved from the sword and the feet */
-const BOX = () => new THREE.BoxGeometry(1, 1, 1);
+const BOX = () => new THREE.BoxGeometry(1, 1, 1),
+  YUP = new THREE.Vector3(0, 1, 0);
 /* Draw calls are the biggest part of each frame, so the parts of a rigid group (torso, weapon,
    shield) that share a material are merged into one mesh: the tabard and its skirt, the shoulder
    guards and gorget, a weapon's metal fittings. Limbs move on their own and stay separate. */
@@ -26,7 +30,7 @@ export function mergeRigid(group) {
       o.updateMatrix();
       const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       for (const k of Object.keys(g.attributes))
-        if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+        if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
       g.clearGroups();
       return g.applyMatrix4(o.matrix);
     });
@@ -65,7 +69,6 @@ export class Model {
         roughness: 0.42,
       }),
       dark = mat('#3a3230'),
-      cloth = mat(c1),
       add = (g, m, p = this.g) => {
         const o = new THREE.Mesh(g, m);
         o.castShadow = true;
@@ -73,116 +76,55 @@ export class Model {
         p.add(o);
         return o;
       };
-    const tab = ghost(
+    this.cls = f.cls;
+    /* the surcoat's cloth is painted per fighter, so blood can be painted onto it */
+    const coat = ghost(
         mat('#fff', {
-          map: tex(256, 128, (g) => {
-            g.fillStyle = c1;
-            g.fillRect(0, 0, 256, 128);
-            g.fillStyle = c2;
-            for (const x of [0, 128, 256]) {
-              g.fillRect(x - 9, 0, 18, 128);
-              g.fillRect(x - 34, 36, 68, 18);
-            }
+          map: tex(CLOTH.w, CLOTH.h, (g) => {
+            this.cloth = g;
+            paintCoat(g, f.cls, c1, c2);
           }),
+          side: THREE.DoubleSide,
         }),
       ),
-      bs = ghost(steel.clone()),
-      bd = ghost(dark.clone()),
-      bc = ghost(cloth.clone());
+      body = ghost(paintMat()),
+      limbs = own ? paintMat() : body;
+    this.coat = coat;
+    this.repaint = () => paintCoat(this.cloth, f.cls, c1, c2);
     this.torso = new THREE.Group();
-    this.g.add(this.torso);
-    /* torso: a turned profile, narrow at the waist and filling out to the chest, then rounding into
-       the shoulders. Points are [radius, height] from the hips up. */
-    const lathe = (pts, n = 16) =>
-      new THREE.LatheGeometry(
-        pts.map(([r, y]) => new THREE.Vector2(r, y)),
-        n,
-      );
-    const T1 = add(
-      lathe([
-        [0.15, 0.0],
-        [0.148, 0.1],
-        [0.168, 0.24],
-        [0.19, 0.38],
-        [0.185, 0.48],
-        [0.155, 0.56],
-        [0.09, 0.62],
-      ]),
-      tab,
-      this.torso,
-    );
-    T1.scale.z = 0.7;
-    const sk = add(new THREE.CylinderGeometry(0.155, 0.235, 0.4, 16, 1, true), tab, this.torso);
-    sk.material.side = THREE.DoubleSide;
-    sk.scale.z = 0.76;
-    sk.position.y = -0.17;
-    const belt = add(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 16), bd, this.torso);
-    belt.scale.z = 0.74;
-    belt.position.y = 0.03;
-    for (const s of [-1, 1]) {
-      const p = add(new THREE.SphereGeometry(0.088, 12, 8), bs, this.torso);
-      p.position.set(0.195 * s, 0.52, 0);
-      p.scale.set(1.05, 0.72, 1);
-    }
-    add(new THREE.CylinderGeometry(0.075, 0.11, 0.1, 12), bs, this.torso).position.y = 0.62;
+    this.skirt = new THREE.Group();
     this.head = new THREE.Group();
-    this.g.add(this.head);
-    const bowman = f.w === 'bow',
-      hm = bowman ? ghost(mat('#d3a07a')) : bs;
-    if (bowman) {
-      add(new THREE.CylinderGeometry(0.12, 0.11, 0.28, 9), hm, this.head);
-      add(new THREE.ConeGeometry(0.17, 0.24, 9), bc, this.head).position.y = 0.19;
-    } else {
-      /* great helm: straight-sided, slightly waisted at the eyes, closing into a rounded crown */
-      const helm = add(
-        lathe([
-          [0.118, -0.14],
-          [0.124, -0.06],
-          [0.121, 0.03],
-          [0.124, 0.1],
-          [0.112, 0.16],
-          [0.08, 0.205],
-          [0.0, 0.225],
-        ]),
-        hm,
-        this.head,
-      );
-      helm.scale.z = 1.06;
-    }
-    const slit = add(BOX(), bd, this.head);
-    slit.scale.set(0.19, 0.02, 0.05);
-    slit.position.set(0, 0.035, -0.118);
-    const nose = add(
-      BOX(),
-      ghost(
-        mat('#d9b44a', {
-          metalness: 0.4,
-        }),
-      ),
-      this.head,
-    );
-    nose.scale.set(0.025, 0.24, 0.04);
-    nose.position.set(0, 0, -0.128);
-    if (f.L && (f.L === FOES.champion || f.L === FOES.knight)) {
-      const pl = add(new THREE.ConeGeometry(0.07, 0.34, 6), bc, this.head);
-      pl.position.set(0, 0.37, 0.04);
-      pl.rotation.x = 0.3;
-    }
-    /* limbs: [top radius, bottom radius]; each is stretched between two joints every frame */
-    const limb = (a, b, m) => add(new THREE.CylinderGeometry(a, b, 1, 12), m);
-    this.arm = [0, 1].map(() => [
-      limb(0.046, 0.056, cloth),
-      limb(0.038, 0.047, steel),
-      add(new THREE.IcosahedronGeometry(0.046, 2), steel),
-    ]);
-    this.leg = [0, 1].map((i) => {
-      const m = own && !i ? [bc, bs, bd].map((x) => x.clone()) : [bc, bs, bd];
-      if (own && !i) this.boot = m;
-      return [limb(0.064, 0.088, m[0]), limb(0.048, 0.066, m[1]), add(BOX(), m[2])];
-    });
-    this.leg.forEach((l) => l[2].scale.set(0.088, 0.085, 0.24));
+    this.g.add(this.torso, this.head);
+    buildTorso(f.cls, add, this.torso, body, coat, c1);
+    buildSkirt(f.cls, add, this.skirt, body, coat);
+    buildHead(f, add, this.head, body, c1);
     mergeRigid(this.torso);
+    mergeRigid(this.skirt);
     mergeRigid(this.head);
+    this.torso.add(this.skirt);
+    /* limbs: each is stretched between two joints every frame. In first person the arms are seen, and
+       the right leg only while it kicks, so that leg has a material of its own */
+    const part = buildLimbs(
+      f.cls,
+      () => {
+        const g = new THREE.Group();
+        return {
+          part: (geo) => g.add(new THREE.Mesh(geo, body)),
+          done: () => {
+            mergeRigid(g);
+            return g.children[0].geometry;
+          },
+        };
+      },
+      c1,
+    );
+    this.arm = [0, 1].map(() => [part.upper, part.fore, part.fist].map((g) => add(g, limbs)));
+    this.leg = [0, 1].map((i) => {
+      const m = own && !i ? ghost(paintMat()) : body;
+      if (own && !i) this.boot = [m];
+      return [part.thigh, part.shin, part.boot].map((g) => add(g, m));
+    });
+    this.lost = null;
     this.add = add;
     this.mt = {
       steel,
@@ -256,6 +198,7 @@ export class Model {
         emissive: '#4a5258',
       })),
       wood = (this.wood ??= mat('#7b5532'));
+    this.bloodied(0);
     if (w.bow) {
       const c = new THREE.QuadraticBezierCurve3(V(0, -0.66, 0.2), V(0, 0, -0.2), V(0, 0.66, 0.2));
       add(new THREE.TubeGeometry(c, 12, 0.017, 6), wood, S);
@@ -297,6 +240,106 @@ export class Model {
     }
     mergeRigid(S);
     mergeRigid(H);
+  }
+  /* blood on the weapon: k from 0, clean, to 1 */
+  bloodied(k) {
+    this.gory = k;
+    this.edge.color.set('#dfe5ea').lerp(RED, 0.95 * k);
+  }
+  /* blood on the surcoat around a point in the world */
+  stain(p, n) {
+    const f = this.f,
+      g = this.cloth,
+      sy = sin(f.yaw),
+      cy = cos(f.yaw),
+      dx = p[0] - f.x,
+      dz = p[2] - f.z,
+      x = (((Math.atan2(dx * cy - dz * sy, dx * sy + dz * cy) / PI / 2 + 1) % 1) * CLOTH.w) | 0,
+      h = (p[1] - (0.88 - 0.32 * f.crouch)) / 0.63,
+      y = h > 0 ? CLOTH.waist * (1 - min(0.95, h)) : CLOTH.waist - h * 1.5 * (CLOTH.h - CLOTH.waist);
+    g.fillStyle = '#6f0c14';
+    for (let i = 0; i < n; i++) {
+      const a = fxRnd() * PI * 2,
+        r = fxRnd() * (6 + n),
+        s = 2 + fxRnd() * (i ? 5 : 11),
+        X = x + cos(a) * r,
+        Y = y + sin(a) * r;
+      /* the cloth joins at the back: paint across the join */
+      for (const o of [-CLOTH.w, 0, CLOTH.w]) {
+        g.beginPath();
+        g.ellipse(X + o, Y, s, s * (1 + fxRnd()), 0, 0, PI * 2);
+        g.fill();
+        if (i % 3 === 0) g.fillRect(X + o - 1.5, Y, 3, 8 + fxRnd() * 26);
+      }
+    }
+    this.coat.map.needsUpdate = true;
+    this.marked = true;
+  }
+  /* cut a part off: 'head', or an arm or leg as ['arm' | 'leg', 0 right, 1 left]. The part flies off
+     and the stump bleeds; draw() leaves the rest of the limb out until the fighter is back */
+  sever(kind, i = 0, dir = [0, 0]) {
+    if (this.lost) return;
+    /* a body that is not on screen (yours, in first person) has not been posed lately */
+    this.draw(0);
+    this.fell = true;
+    const cap = wound(kind === 'head' ? 0.066 : kind === 'arm' ? 0.05 : 0.066);
+    this.lost = { kind, i, cap };
+    this.g.add(cap);
+    const g = new THREE.Group(),
+      copy = (o, y = 0, l = 1) => {
+        const m = new THREE.Mesh(o.geometry, o.material);
+        m.castShadow = m.receiveShadow = true;
+        m.position.y = y;
+        m.scale.y = l;
+        g.add(m);
+        return m;
+      },
+      end = wound(kind === 'arm' ? 0.048 : 0.064);
+    let from;
+    if (kind === 'head') {
+      for (const o of this.head.children) copy(o);
+      end.position.y = -0.17;
+      from = this.head;
+    } else {
+      const [a, b, c] = this[kind][i],
+        arm = kind === 'arm',
+        l = arm ? 0.29 : 0.43;
+      copy(a, 0.09, 0.2);
+      copy(b, -l / 2, l);
+      copy(c, -l - 0.02);
+      end.position.y = 0.19;
+      from = b;
+    }
+    g.add(end);
+    g.position.copy(from.position);
+    g.quaternion.copy(from.quaternion);
+    const s = kind === 'head' ? 1 : 0.8;
+    throwPiece(
+      g,
+      V(
+        dir[0] * (1.4 + fxRnd() * 1.6) + (fxRnd() - 0.5),
+        (2.2 + fxRnd() * 1.6) * s,
+        dir[1] * (1.4 + fxRnd() * 1.6) + (fxRnd() - 0.5),
+      ),
+      kind === 'head' ? 0.12 : 0.055,
+      kind !== 'head',
+    );
+    spout((v) => (this.lost?.cap === cap ? v.copy(cap.position) : false), 2.4, kind === 'head' ? 1.3 : 0.9);
+  }
+  /* back from the dead: whole and clean */
+  mend() {
+    if (this.lost) {
+      this.g.remove(this.lost.cap);
+      this.lost = null;
+      this.head.visible = true;
+      for (const l of [...this.arm, ...this.leg]) for (const o of l) o.visible = true;
+    }
+    if (this.marked) {
+      this.repaint();
+      this.coat.map.needsUpdate = true;
+      this.marked = false;
+    }
+    this.bloodied(0);
   }
   span(o, a, b) {
     const d = b.clone().sub(a),
@@ -358,7 +401,10 @@ export class Model {
       this.gear();
       this.hist = [];
     }
-    const W = f.W,
+    if (this.fell && !f.dead) this.mend();
+    this.fell = f.dead;
+    const lost = this.lost,
+      W = f.W,
       c = f.crouch,
       sy = sin(f.yaw),
       cy = cos(f.yaw),
@@ -436,6 +482,26 @@ export class Model {
           ),
         ),
       );
+    if (lost?.kind === 'head') {
+      this.head.visible = false;
+      lost.cap.position.copy(loc(0, 0.69, 0));
+      lost.cap.quaternion.copy(q);
+    }
+    {
+      /* the skirt hangs down whatever the body does, trails behind a run and swings with the stride */
+      const go = -(f.vx * sy + f.vz * cy) / 4.9,
+        side = (f.vx * cy - f.vz * sy) / 4.9,
+        k = dt > 0 ? 1 - Math.exp(-9 * dt) : 0;
+      this.sway ??= [0, 0];
+      this.sway[0] = lerp(this.sway[0], clamp(-0.34 * go, -0.4, 0.3), k);
+      this.sway[1] = lerp(this.sway[1], clamp(-0.26 * side, -0.3, 0.3), k);
+      this.skirt.rotation.set(
+        fa ? 0 : lean * 0.75 + this.sway[0],
+        tw * 0.4,
+        fa ? 0 : this.sway[1] + sw * 0.05 * gait,
+      );
+      this.skirt.scale.set(1 + 0.05 * gait, 1, 1 + (0.16 + 0.16 * A.run) * gait + 0.5 * c);
+    }
     let a = V(...f.blade[0]),
       b = V(...f.blade[1]);
     if (A.vw <= 0.06) this.gv = null;
@@ -576,9 +642,23 @@ export class Model {
           this.own && !fa
             ? hand.clone().add(V(cy * s * 0.1 + sy * 0.16, -0.22, -sy * s * 0.1 + cy * 0.16))
             : this.joint(sh, hand, 0.31, V(cy * s * (ov ? 2 : 0.6), -1, -sy * s * (ov ? 2 : 0.6)));
+      const cut = lost?.kind === 'arm' && lost.i === i;
+      if (cut) {
+        /* a stump: the upper part of the arm, and the wound at its end */
+        const m = sh.clone().lerp(e, 0.45);
+        this.span(A[0], m, sh);
+        lost.cap.position.copy(m);
+        lost.cap.quaternion.setFromUnitVectors(YUP, m.sub(sh).normalize());
+        A[1].visible = A[2].visible = false;
+        return;
+      }
       this.span(A[0], e, sh);
       this.span(A[1], hand, e);
       A[2].position.copy(hand);
+      /* a hand on the weapon closes round it; a free one hangs from the forearm */
+      if (s > 0 || (!W.one && f.state !== 'jab' && f.state !== 'bandage' && !f.gb))
+        A[2].quaternion.copy(this.sword.quaternion);
+      else A[2].quaternion.copy(A[1].quaternion);
     });
     const shuffle = f.dead ? 0 : min(0.3, A.turn * 0.07),
       sp = f.state === 'dodge' ? 0 : max(shuffle, min(1, hypot(f.vx, f.vz) / 2.6) * (f.dead ? 0 : 1)),
@@ -626,6 +706,14 @@ export class Model {
           0.45,
           V(-sy + cy * s * (0.2 + 0.5 * c), 0.1 + toe * 0.8, -cy - sy * s * (0.2 + 0.5 * c)),
         );
+      if (lost?.kind === 'leg' && lost.i === i) {
+        const m = hip.clone().lerp(kn, 0.55);
+        this.span(L[0], m, hip);
+        lost.cap.position.copy(m);
+        lost.cap.quaternion.setFromUnitVectors(YUP, m.sub(hip).normalize());
+        L[1].visible = L[2].visible = false;
+        return;
+      }
       this.span(L[0], kn, hip);
       this.span(L[1], ft, kn);
       L[2].position.copy(ft).add(V(-sy * 0.06, -0.02, -cy * 0.06));
@@ -673,9 +761,18 @@ export class Model {
   }
 }
 export function buildModels() {
+  clearGore();
   state.models.forEach((m) => m.free());
   state.models = state.fighters.map((f) => new Model(f, f === state.me));
   const t = new Model(state.me, false);
   t.tp = true;
   state.models.push(t);
+}
+/* a fighter back in another class (you, after a change of loadout) needs another body */
+export function refit(i) {
+  const m = state.models[i],
+    n = new Model(m.f, m.own);
+  n.tp = m.tp;
+  m.free();
+  return (state.models[i] = n);
 }

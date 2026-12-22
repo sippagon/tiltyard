@@ -134,6 +134,7 @@ function meet(o, d) {
     zone,
     n: Math.round(n),
     k: 'throw',
+    w: o.w,
     thrown: true,
     opened: d.gb,
     cut: was === 'windup' || was === 'release',

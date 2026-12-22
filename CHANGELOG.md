@@ -4,6 +4,17 @@
 
 ### Changed
 
+- **New fighters:** each class has its own body: a Knight in a great helm and plate, a Footman in a
+  kettle hat and mail, a Vanguard in a nasal helm with a fur mantle, an Archer in a hood and leathers.
+  Shaped limbs, gauntlets that close round the grip, boots, faces under the open helms, a surcoat
+  pattern per class and a skirt that sways. Hit areas are unchanged.
+- **Blood:** blows spray blood that stains the ground, the surcoat and the weapon, and bodies leave a
+  pool. A killing swing or thrown axe with an edge takes off the head, arm or leg it hit; stabs and blunt weapons
+  never do. Settings → Blood has Full, Blood only and Off. It is drawing only: seeded fights are
+  the same with it on or off.
+- **Third-person camera,** modelled on Chivalry 2: closer behind the right shoulder, turned so the
+  crosshair marks what you hit, trailing slightly as you move, closing in to aim a throw, stopping
+  at the ground and the fence, and circling your body when you fall. New distance slider.
 - **Throwing:** hold T to draw back and aim, let go to throw the weapon in your hand; it costs
   stamina, can be cancelled or blocked, and needs picking up again. Damage and windup are
   Chivalry 2's for each weapon, with extra for the head and less for the legs. Spears and javelins

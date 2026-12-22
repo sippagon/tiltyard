@@ -9,6 +9,7 @@ export const SLIDERS = [
   VSL = [
     ['fov', 'Field of view, horizontal', 75, 120, 1],
     ['sens', 'Mouse sensitivity', 0.2, 3, 0.05],
+    ['camd', 'Third-person camera distance', 1.4, 3.6, 0.1],
   ];
 export const T = {
   hold: 0,
@@ -20,6 +21,8 @@ export const T = {
   sound: true,
   mdir: false,
   view: 'fp',
+  camd: 1.9,
+  gore: 'full',
   gfx: 'auto',
   fov: 100,
   lvl: 'knight',
@@ -41,6 +44,7 @@ try {
 } catch (e) {}
 /* stored values are only type-checked above: keep numbers inside the ranges the menu can set */
 for (const [k, , lo, hi] of [...SLIDERS, ...VSL]) T[k] = Math.min(hi, Math.max(lo, T[k]));
+if (!['full', 'blood', 'off'].includes(T.gore)) T.gore = 'full';
 for (const k of ['wins', 'losses']) T[k] = Math.max(0, Math.floor(T[k])) || 0;
 export const save = () => {
   try {
