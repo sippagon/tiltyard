@@ -41,7 +41,7 @@ function build(d) {
   );
   mergeRigid(arm);
   /* turn it about its middle, not its grip */
-  arm.position.y = w.bow ? 0 : -w.len / 2;
+  arm.position.y = w.bow && !w.load ? 0 : -w.len / 2;
   g.add(arm);
   g.rotation.order = 'YXZ';
   if (w.shield) {

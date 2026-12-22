@@ -8,7 +8,7 @@
  m body movement, f follow-through, h how long it hangs there. The other fields are our own balance levers:
  bw: half-width of the parry box in front of the shoulders. box: how far round the body a block covers, from straight ahead. drain: stamina taken from a blocker. guard: own block cost. arc: block half-angle. mv: walking speed. hv: extra heavy damage.
  cb: how far slashes and overheads are drawn back.
- shot: an arrow's damage at full draw. draw: seconds to draw fully. v: arrow speed. ammo: arrows carried. Not published for
+ shot: an arrow's damage at full draw. draw: seconds to draw fully. v: arrow speed. ammo: arrows carried. load: a crossbow, and the seconds it takes to reload. Not published for
  Chivalry 2, so ours.
  throw: damage when thrown. tw: windup of a throw, after the same HOLD.
  bnc: how long a blocked swing leaves you open. stag: extra stagger on a hit */
@@ -1272,6 +1272,38 @@ export const WEAPONS = {
     mv: 0.95,
     look: { k: 'bow', h: 0.84, r: 0.017, long: 1 },
   },
+  crossbow: {
+    n: 'Crossbow',
+    t: 'One shot at once, then two seconds standing still to reload. Punches through armour',
+    cat: 'bow',
+    dt: 'cut',
+    bow: 1,
+    shot: 80,
+    /* carried loaded: a moment to aim, then as long as you like without tiring */
+    draw: 0.25,
+    load: 2,
+    v: 60,
+    ammo: 12,
+    /* how much more the armoured classes take */
+    pierce: { knight: 1.25, footman: 1.25 },
+    len: 0.7,
+    slash: [0.15, 0.3, 0.6, 15],
+    over: [0.2, 0.3, 0.6, 18],
+    stab: [0.12, 0.28, 0.6, 15],
+    hv: 6,
+    sp: [0.7, 0.35, 0.85, 30, 'stab'],
+    y: { r: 0.28, e: -1.36, m: 0.7, f: 1.03, h: 0.1 },
+    bnc: 0.6,
+    stag: 0,
+    cb: [0.14, 0.18],
+    box: 1.1,
+    bw: 0.32,
+    drain: 0.6,
+    guard: 1.6,
+    arc: 0.9,
+    mv: 0.95,
+    look: { k: 'crossbow' },
+  },
   /* what you fight with when both weapons are on the ground. Never offered in the loadout */
   fists: {
     n: 'Fists',
@@ -1341,7 +1373,7 @@ export const CATS = [
   ['dagger', 'Daggers'],
   ['tool', 'Tools'],
   ['throw', 'Throwing weapons'],
-  ['bow', 'Bows'],
+  ['bow', 'Bows and crossbows'],
 ];
 export const GOAL = 30,
   /* bows: how long a full draw can be held before it tires you and the aim starts to sway */

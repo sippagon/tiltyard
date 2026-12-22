@@ -100,7 +100,7 @@ export const CLASSES = {
   },
   archer: {
     n: 'Archer',
-    t: 'Least health and stamina. Bows, javelins and throwing axes',
+    t: 'Least health and stamina. Bows, crossbow, javelins and throwing axes',
     hp: 90,
     speed: 100,
     stamina: 60,
@@ -118,6 +118,7 @@ export const CLASSES = {
       'mace',
       'bow',
       'warbow',
+      'crossbow',
     ],
     side: ['short', 'knife', 'hatchet', 'cudgel', 'handaxe', 'falchion', 'mace'],
     def: ['javelin', 'short'],

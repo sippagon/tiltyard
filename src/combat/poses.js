@@ -6,7 +6,11 @@ export const UPR = [0.12, 1.3, 0.32, 0.08, 0.97, 0.2],
   GUARD = [0.3, 1.32, 0.5, -0.94, 0.32, 0.12],
   SGUARD = [0.36, 1.2, 0.28, 0.3, 0.9, 0.25],
   BOWI = [-0.22, 1.02, 0.42, 0.55, 0.62, 0.56],
-  BOWA = [-0.13, 1.5, 0.6, 0.2, 0.98, 0];
+  BOWA = [-0.13, 1.5, 0.6, 0.2, 0.98, 0],
+  /* a crossbow: carried, aimed, and lowered to be reloaded */
+  XBOWI = [0.2, 1.14, 0.3, -0.42, 0.2, 0.88],
+  XBOWA = [0.09, 1.51, 0.26, -0.02, 0.01, 1],
+  XBOWR = [0.14, 1.2, 0.42, -0.34, -0.26, 0.9];
 /* Weapon pose for a swing at progress u: hand position then blade direction. x right, y up, z forward. */
 /* chambers: where each attack is loaded, high behind the shoulder. Windups travel guard -> chamber -> release start */
 /* Chambers are chosen to read clearly from the front, which is how an opponent sees them coming:

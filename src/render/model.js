@@ -7,7 +7,7 @@ import { blend } from '../combat/poses.js';
 import { T } from '../core/settings.js';
 import { PI, abs, clamp, cos, ease, fxRnd, hypot, lerp, max, min, sin, sqrt } from '../core/util.js';
 import { V, mat, tex } from './scene.js';
-import { ARROW, arrowGeo, bowLimb, buildArms, quiverGeo } from './arms.js';
+import { ARROW, XNUT, XTIP, arrowGeo, bowLimb, buildArms, quiverGeo } from './arms.js';
 import { CLOTH, buildHead, buildLimbs, buildSkirt, buildTorso, paintCoat, paintMat, wound } from './body.js';
 import { clearGore, spout, throwPiece } from './gore.js';
 
@@ -211,7 +211,7 @@ export class Model {
         add(new THREE.CylinderGeometry(...(this.own ? [0.0009, 0.0009] : [0.0025, 0.0025]), 1, 3), hs),
       );
       this.str.push(add(arrowGeo(), (this.shaft ??= paintMat())));
-      this.nock = bowLimb(w.look).at(-1);
+      this.nock = w.load ? null : bowLimb(w.look).at(-1);
     }
     if (w.shield) {
       const sh = new THREE.Shape();
@@ -375,11 +375,25 @@ export class Model {
       g = W.grip ?? (W.head ? 0.3 : -0.15);
     return g === 0.3 && this.own ? lerp(-0.27, -0.12, this.f.an.vw) : g;
   }
+  /* how far a crossbow's string is drawn back while reloading, 0 to 1 */
+  span01() {
+    const f = this.f;
+    return f.state === 'reload' ? clamp(f.t / f.dur / 0.85, 0, 1) : f.loaded ? 1 : 0;
+  }
   hand(s, a, d, c, fa, P) {
     const f = this.f,
       W = f.W,
       w = (x, y, z) => (fa ? P(x, y, z) : V(...f.world(x, y, z, c * 0.5))),
       j = f.state === 'jab' && f.t < 0.48;
+    if (W.load) {
+      /* the right hand at the trigger, the left under the stock; reloading, the right draws the string */
+      if (s < 0)
+        return a
+          .clone()
+          .addScaledVector(d, 0.3)
+          .add(w(0, 0, 0).sub(w(0, 0.03, 0)));
+      return a.clone().addScaledVector(d, f.state === 'reload' ? lerp(0.42, XNUT, ease(this.span01())) : 0);
+    }
     if (W.bow) {
       if (s < 0) return a.clone();
       /* the string hand draws to the cheek; in first person a little lower, clear of the view */
@@ -609,7 +623,14 @@ export class Model {
       edge.negate();
       ed.negate();
     }
-    if (W.bow && !fa) {
+    if (W.load) {
+      /* held level, its arms out to the sides */
+      edge
+        .set(cy, 0, -sy)
+        .addScaledVector(d, -(d.x * cy - d.z * sy))
+        .normalize();
+      ed.crossVectors(edge, d);
+    } else if (W.bow && !fa) {
       const k = V(sy * cos(f.pitch), -sin(f.pitch), cy * cos(f.pitch));
       edge.crossVectors(d, k).normalize();
       ed.crossVectors(edge, d);
@@ -631,7 +652,19 @@ export class Model {
       this.mk.visible = !f.dead;
       this.mk.position.set(f.x, 2.3, f.z);
     }
-    if (this.str) {
+    if (this.str && W.load) {
+      this.sword.updateMatrixWorld();
+      const at = (x, y, z) => this.sword.localToWorld(V(x, y, z)),
+        [tx, ty, tz] = XTIP,
+        n = at(0, lerp(ty, XNUT, ease(this.span01())), 0.036),
+        bolt = this.str[2];
+      this.span(this.str[0], at(-tx, ty, tz), n);
+      this.span(this.str[1], at(tx, ty, tz), n);
+      bolt.visible = f.loaded;
+      bolt.scale.setScalar(0.52);
+      bolt.position.copy(at(0, XNUT + 0.42, 0.04));
+      bolt.quaternion.copy(this.sword.quaternion);
+    } else if (this.str) {
       this.sword.updateMatrixWorld();
       const [ny, nz] = this.nock,
         t = [-ny, ny].map((y) => this.sword.localToWorld(V(0, y, nz))),

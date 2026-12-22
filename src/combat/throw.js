@@ -97,7 +97,7 @@ function pierce(o, d) {
     ally = a.team === d.team,
     p = [o.x, o.y, o.z],
     src = { x: o.x - o.vx, z: o.z - o.vz, yaw: 0 },
-    n0 = o.n * T.dmg;
+    n0 = o.n * (WEAPONS[o.w].pierce?.[d.cls] ?? 1) * T.dmg;
   if (!ally && d.W.shield && guarding(d) && inBox(d, o.x, o.y, o.z)) {
     if (d.state === 'block') d.spend((n0 / 5) * d.W.guard);
     if (d.st <= 0) d.guardBreak();

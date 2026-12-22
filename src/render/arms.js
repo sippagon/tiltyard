@@ -50,6 +50,9 @@ export function arrowGeo() {
 }
 const BOX = () => new THREE.BoxGeometry(1, 1, 1);
 
+/* a crossbow's string: from the tips of the prod, [x, y, z], to the nut that holds it, or straight across */
+export const XTIP = [0.35, 0.41, 0.02],
+  XNUT = 0.17;
 /* a bow's upper limb from the grip to the nock, as [y, z]; the string is on the +z side. The short
    bow's tips curl forward, the war bow is one long bend */
 export const bowLimb = ({ h, long }) =>
@@ -163,6 +166,23 @@ export function buildArms(w, S, add, M) {
   switch (lk.k) {
     case 'none':
       break;
+    case 'crossbow': {
+      /* the stock lies along y with the trigger at the hand; +z is up. A steel prod across the front,
+         and a stirrup for the foot. The string and bolt are drawn by render/model.js */
+      box(0.036, 0.78, 0.05, M.wood, 0, 0.17, 0);
+      box(0.05, 0.2, 0.075, M.wood, 0, -0.2, -0.012);
+      box(0.012, 0.44, 0.012, M.lth, 0, 0.32, 0.028);
+      box(0.012, 0.13, 0.012, M.hs, 0, 0.02, -0.05).rotation.x = 0.3;
+      box(0.03, 0.04, 0.03, M.gold, 0, XNUT, 0.02);
+      for (const s of [-1, 1]) {
+        box(0.2, 0.03, 0.022, M.hs, s * 0.095, 0.5, 0.012).rotation.z = -s * 0.2;
+        box(0.18, 0.022, 0.018, M.hs, s * 0.27, 0.448, 0.012).rotation.z = -s * 0.42;
+      }
+      box(0.06, 0.05, 0.06, M.lth, 0, 0.5, 0.005);
+      const st = at(add(new THREE.TorusGeometry(0.045, 0.007, 5, 12), M.hs, S), 0, 0.6, 0);
+      st.scale.y = 1.2;
+      break;
+    }
     case 'bow': {
       /* two limbs that thin toward the nocks, bent back to the string, round a bound grip. The string
          and arrow move, so render/model.js draws them */

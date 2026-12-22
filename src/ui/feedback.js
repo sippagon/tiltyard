@@ -284,7 +284,23 @@ export function react() {
       hiss(900, 500, 0.08, 0.2);
       if (mine) icon('bad', 'Out of arrows');
     }
+    if (e.type === 'reload') {
+      hiss(500, 300, 0.2, 0.2);
+      /* the string drawn back, click by click */
+      for (let i = 1; i < 7; i++)
+        setTimeout(() => {
+          if (e.f.state !== 'reload' || state.mode !== 'play') return;
+          place(e.f.x, e.f.z);
+          tone(620 + 40 * i, 420, 0.04, 0.1, 'square');
+        }, i * 270);
+    }
+    if (e.type === 'loaded') {
+      tone(900, 500, 0.06, 0.16, 'square');
+      thud(0.12);
+      if (mine) say('Loaded');
+    }
     if (e.type === 'shoot') {
+      if (e.f.W.load) thud(0.45);
       tone(210, 80, 0.18, 0.3, 'triangle');
       hiss(1800, 500, 0.22, 0.3);
     }

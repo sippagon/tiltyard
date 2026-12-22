@@ -11,6 +11,9 @@ import {
   ROLL,
   SGUARD,
   UPR,
+  XBOWA,
+  XBOWI,
+  XBOWR,
   blend,
   flow,
   out,
@@ -127,6 +130,7 @@ export class Fighter {
     this.knives = C.knives || 0;
     this.wantThrow = false;
     this.ammo = WEAPONS[this.slots[0]].ammo || 0;
+    this.loaded = true;
     this.sway = [0, 0];
     if (o.st === undefined) this.st = this.maxSt;
     if (o.hp === undefined) this.hp = this.maxHp = C.hp;
@@ -148,7 +152,7 @@ export class Fighter {
   /* weapon slots: the main weapon and a sidearm. Switching takes a moment and only works when you are not swinging */
   swap(i) {
     if (!this.has(i) || (this.slot === i && !this.W.item)) return;
-    if (!['idle', 'block', 'lock', 'draw'].includes(this.state)) return;
+    if (!['idle', 'block', 'lock', 'draw', 'reload'].includes(this.state)) return;
     this.slot = i;
     this.w = this.slots[i];
     this.hold = false;
@@ -277,6 +281,7 @@ export class Fighter {
   /* let an arrow go, drawn to c (0 to 1): a weak draw is slower and does less */
   shoot(c) {
     this.ammo--;
+    this.loaded = false;
     loose(this, 0.35 + 0.65 * c);
     emit('shoot', {
       f: this,
@@ -285,6 +290,7 @@ export class Fighter {
   }
   /* a full draw held too long: the aim itself wanders, so the arrow still goes where you see it point */
   wander(dt) {
+    if (this.W.load) return;
     const over = this.t - this.dur - STEADY,
       k = over > 0 ? 0.012 * min(1, over / 1.5) + 0.012 * clamp((25 - this.st) / 25, 0, 1) : 0,
       n = [k * sin(this.t * 2.3 + this.seed), k * sin(this.t * 3.1 + this.seed * 2)];
@@ -326,6 +332,7 @@ export class Fighter {
       bleed: null,
       knives: this.C.knives || 0,
       ammo: WEAPONS[sl[0]].ammo || 0,
+      loaded: true,
       wantThrow: false,
       bandages: 1,
       heal: 0,
@@ -480,7 +487,7 @@ export class Fighter {
     });
   }
   feint(block) {
-    if (this.state === 'draw' || this.state === 'aim') {
+    if (this.state === 'draw' || this.state === 'aim' || this.state === 'reload') {
       this.hold = false;
       this.set('lock', 0.12);
       return;
@@ -531,7 +538,7 @@ export class Fighter {
     });
   }
   dodge() {
-    if (!['idle', 'block'].includes(this.state) || this.st < 15 || this.dodgeCd > 0) return;
+    if (!['idle', 'block', 'reload'].includes(this.state) || this.st < 15 || this.dodgeCd > 0) return;
     this.spend(15);
     this.dodgeCd = 0.7;
     const l = hypot(this.mx, this.mz);
@@ -569,10 +576,12 @@ export class Fighter {
     const p = this.state === 'windup' || this.state === 'release' ? this.atk : null,
       q = this.dur ? clamp(this.t / this.dur, 0, 1) : 1;
     const bow = this.W.bow,
+      rest = this.W.load ? XBOWI : bow ? BOWI : IDLE,
       st = this.state;
     this.pull = st === 'draw' ? ease(clamp(this.t / this.dur, 0, 1)) : 0;
     if ((bow && st === 'draw') || st === 'loose')
-      this.pose = blend(this.from, BOWA, ease(min(1, this.t / 0.22)));
+      this.pose = blend(this.from, this.W.load ? XBOWA : BOWA, ease(min(1, this.t / 0.22)));
+    else if (st === 'reload') this.pose = blend(this.from, XBOWR, ease(min(1, this.t / 0.3)));
     else if (this.state === 'windup') {
       const back = p.k === 'stab' || this.lowStab ? 0.26 : this.W.cb[p.k === 'over' ? 1 : 0],
         h0 = p.heavy ? p.h0 : this.turn,
@@ -669,24 +678,24 @@ export class Fighter {
       const g = this.hurtSide < 0 ? [0.05, 1.02, 0.36, -0.72, 0.2, 0.5] : [0.44, 1.0, 0.22, 0.85, 0.15, 0.35],
         m = blend(this.from, g, out(min(1, this.t / 0.1)));
       this.pose =
-        this.t < 0.1
-          ? m
-          : blend(m, bow ? BOWI : IDLE, ease(clamp((this.t - 0.22) / max(0.1, this.dur - 0.22), 0, 1)));
+        this.t < 0.1 ? m : blend(m, rest, ease(clamp((this.t - 0.22) / max(0.1, this.dur - 0.22), 0, 1)));
     } else if (this.state === 'dead')
       this.pose = blend(this.from, [0.4, 0.8, 0.3, 0.9, -0.1, 0.4], ease(min(1, this.t / 0.4)));
     else if (st === 'jab' && !this.W.shield)
       this.pose = blend(this.from, [0.34, 1.2, 0.2, 0.3, 0.9, 0.1], ease(min(1, this.t / 0.12)));
     else {
-      this.pose = blend(this.from, bow ? BOWI : IDLE, ease(min(1, this.t / 0.25)));
+      this.pose = blend(this.from, rest, ease(min(1, this.t / 0.25)));
       const R = this.an.run;
       if (R > 0.01 && !this.dead) {
         const g = sin(this.walk),
           c = abs(cos(this.walk)),
-          sp = bow
-            ? [-0.26, 1.02, 0.26 + 0.09 * g, 0.25, 0.8, 0.5]
-            : this.W.one
-              ? [0.36, 1.02 + 0.03 * c, 0.12 - 0.13 * g, 0.2, 0.6, -0.55]
-              : [0.27, 1.16 + 0.03 * c, 0.2 - 0.05 * g, 0.16, 0.72, -0.62];
+          sp = this.W.load
+            ? [0.28, 1.1, 0.2 + 0.05 * g, -0.5, 0.45, 0.74]
+            : bow
+              ? [-0.26, 1.02, 0.26 + 0.09 * g, 0.25, 0.8, 0.5]
+              : this.W.one
+                ? [0.36, 1.02 + 0.03 * c, 0.12 - 0.13 * g, 0.2, 0.6, -0.55]
+                : [0.27, 1.16 + 0.03 * c, 0.2 - 0.05 * g, 0.16, 0.72, -0.62];
         this.pose = blend(this.pose, sp, ease(R) * min(1, this.t / 0.2));
       }
       const b = sin(state.now * 2.1 + this.seed);
@@ -909,8 +918,11 @@ export class Fighter {
       v = 14;
       ln = 0.6;
       dip = 0.3;
+    } else if (s === 'reload') {
+      ln = 0.32;
+      dip = 0.12;
     } else if (s === 'draw' || s === 'loose') {
-      tw = 0.75;
+      tw = this.W.load ? 0.3 : 0.75;
       ln = -0.02;
       dip = 0.03;
     } else if (s === 'dodge') {
@@ -1071,13 +1083,22 @@ export class Fighter {
       else if (!this.wantBlock && this.t > 0.28) this.set('lock', 0.14);
     } else if (s === 'draw') {
       this.wander(dt);
-      if (this.st <= 0) this.hold = false;
-      if (!this.hold) {
+      if (this.st <= 0 && !this.W.load) this.hold = false;
+      /* a crossbow shoots with all its strength: a quick click waits until it is aimed */
+      if (!this.hold && !(this.W.load && this.t < this.dur)) {
         const c = clamp(this.t / this.dur, 0, 1);
         if (c > 0.3) {
           this.shoot(c);
           this.set('loose', 0.42);
         } else this.set('lock', 0.1);
+      }
+    } else if (s === 'reload') {
+      if (this.t >= this.dur) {
+        this.loaded = true;
+        this.set('idle');
+        emit('loaded', {
+          f: this,
+        });
       }
     } else if (s === 'jab') {
       if (this.t >= 0.15 && this.t < 0.26) this.kickHit(true);
@@ -1131,7 +1152,13 @@ export class Fighter {
       this.bounced = false;
       const q = this.queue;
       if (this.W.bow) {
-        if (this.hold && this.ammo > 0) {
+        if (this.hold && this.ammo > 0 && this.W.load && !this.loaded) {
+          this.hold = false;
+          this.set('reload', this.W.load);
+          emit('reload', {
+            f: this,
+          });
+        } else if (this.hold && this.ammo > 0) {
           this.sway = [0, 0];
           this.set('draw', this.W.draw);
           emit('bend', {
@@ -1161,7 +1188,9 @@ export class Fighter {
       if (
         this.sprint &&
         mz > 0.5 &&
-        !['block', 'recovery', 'flinch', 'draw', 'bandage', 'pickup', 'aim', 'toss'].includes(this.state)
+        !['block', 'recovery', 'flinch', 'draw', 'bandage', 'pickup', 'aim', 'toss', 'reload'].includes(
+          this.state,
+        )
       )
         v = 4.9;
       v *=
@@ -1178,6 +1207,7 @@ export class Fighter {
           kick: 0.3,
           jab: 0.7,
           draw: 0.5,
+          reload: 0,
         }[this.state] ?? 1;
       v *= (1 - 0.45 * this.crouch) * this.W.mv * (this.C.speed / 100);
       let MX = mx,

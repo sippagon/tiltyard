@@ -47,6 +47,7 @@ const PH = {
   pickup: ['#7ee08a', 'Picking up'],
   aim: ['#ffcb45', 'Drawing back'],
   draw: ['#ffcb45', 'Drawing'],
+  reload: ['#7ee08a', 'Reloading'],
 };
 export function hud() {
   const b = $('me').querySelectorAll('i');
@@ -113,7 +114,8 @@ export function hud() {
             : state.me.state === 'bandage' ||
                 state.me.state === 'pickup' ||
                 state.me.state === 'aim' ||
-                state.me.state === 'draw'
+                state.me.state === 'draw' ||
+                state.me.state === 'reload'
               ? state.me.t / state.me.dur
               : 1 - clamp(state.me.t / (state.me.dur || 1), 0, 1);
     u.style.stroke = w ? (bk ? (a.heavy || a.sp ? '#ff9d2e' : '#fff') : '#ffcb45') : p[0];
@@ -132,7 +134,7 @@ export function hud() {
             ? 'Let go to shoot'
             : p[1];
   }
-  const sl = `${state.me.slots.map((w, i) => `<span class="${!state.me.has(i) ? 'out' : state.me.slot === i ? 'on' : ''}"><b>${keyName(state.BIND['slot' + (i + 1)][0] || '')}</b>${WEAPONS[w].n}${WEAPONS[w].ammo && !i ? ` ${state.me.ammo}` : ''}</span>`).join('')}<span class="${state.me.bandages ? '' : 'out'}${state.me.heal > 0 || state.me.state === 'bandage' ? ' on' : ''}"><b>${keyName(state.BIND.bandage[0] || '')}</b>Bandage ${state.me.bandages}</span>${state.me.C.knives ? `<span class="${state.me.w === 'throwknife' ? 'on' : state.me.knives ? '' : 'out'}"><b>${keyName(state.BIND.knife[0] || '')}</b>Knives ${state.me.knives}</span>` : ''}`;
+  const sl = `${state.me.slots.map((w, i) => `<span class="${!state.me.has(i) ? 'out' : state.me.slot === i ? 'on' : ''}"><b>${keyName(state.BIND['slot' + (i + 1)][0] || '')}</b>${WEAPONS[w].n}${WEAPONS[w].ammo && !i ? ` ${state.me.ammo}${state.me.loaded || !WEAPONS[w].load ? '' : ', unloaded'}` : ''}</span>`).join('')}<span class="${state.me.bandages ? '' : 'out'}${state.me.heal > 0 || state.me.state === 'bandage' ? ' on' : ''}"><b>${keyName(state.BIND.bandage[0] || '')}</b>Bandage ${state.me.bandages}</span>${state.me.C.knives ? `<span class="${state.me.w === 'throwknife' ? 'on' : state.me.knives ? '' : 'out'}"><b>${keyName(state.BIND.knife[0] || '')}</b>Knives ${state.me.knives}</span>` : ''}`;
   if (sl !== hud.sl) {
     hud.sl = sl;
     $('slots').innerHTML = sl;
