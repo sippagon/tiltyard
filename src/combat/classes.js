@@ -4,6 +4,8 @@
    the stamina bar. chop and blunt: how much more damage the class takes from those weapons
    (armour that stops cuts but not crushing blows); cut damage is never increased.
 
+   knives: throwing knives on the belt each life (Chivalry 2 gives them to the Officer and Ambusher).
+
    main and side: the weapons the class may carry in slot 1 and slot 2, the union of its three
    subclasses' loadouts. Archers fight with their skirmisher and sidearm weapons until bows are
    added; their primaries include the sidearms for now. def: the default loadout. */
@@ -11,6 +13,7 @@
 export const CLASSES = {
   knight: {
     n: 'Knight',
+    knives: 2,
     t: 'Heaviest armour and most health, but the slowest. Weak to chop and blunt',
     hp: 175,
     speed: 80,
@@ -69,6 +72,7 @@ export const CLASSES = {
   },
   vanguard: {
     n: 'Vanguard',
+    knives: 2,
     t: 'Fastest, most stamina. The biggest two-handers, or daggers. No extra damage from any weapon',
     hp: 130,
     speed: 120,

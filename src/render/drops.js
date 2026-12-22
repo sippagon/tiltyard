@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { state } from '../core/state.js';
 import { PI, clamp, lerp, sin } from '../core/util.js';
+import { flies } from '../combat/throw.js';
 import { WEAPONS } from '../combat/weapons.js';
+import { STEP } from './interp.js';
 import { buildArms } from './arms.js';
 import { mergeRigid } from './model.js';
 import { mat } from './scene.js';
 
-/* Weapons knocked from someone's hands: they spin through the air, then lie flat on the ground until
-   their owner picks them up. The fight decides where they land; this only draws them. */
+/* Weapons out of someone's hands. Thrown ones fly where the fight says; ones knocked away spin to the
+   ground. They then lie there, or stand stuck in it, until their owner picks them up. */
 
 const FLIGHT = 0.5;
 const shown = new Map();
@@ -69,23 +71,63 @@ function remove(g) {
     o.traverse((x) => x.geometry?.dispose());
   }
 }
+const up = new THREE.Vector3(0, 1, 0),
+  dir = new THREE.Vector3(),
+  tumble = new THREE.Quaternion(),
+  side = new THREE.Vector3(1, 0, 0);
+function mark(g, d, on) {
+  const k = g.userData.mk;
+  if (!k) return;
+  k.visible = on;
+  k.position.set(d.x, (d.stick ? 0.5 + WEAPONS[d.w].len : 0.75) + 0.06 * sin(state.now * 4), d.z);
+}
+/* in the air: spears point the way they fly, everything else turns end over end */
+function drawThrown() {
+  const a = state.mode === 'play' ? clamp(state.acc / STEP, 0, 1) : 1;
+  for (const d of state.thrown) {
+    let g = shown.get(d);
+    if (!g) shown.set(d, (g = build(d)));
+    g.position.set(lerp(d.px, d.x, a), lerp(d.py, d.y, a), lerp(d.pz, d.z, a));
+    dir.set(d.vx, d.vy, d.vz).normalize();
+    if (flies(d.w)) {
+      g.quaternion.setFromUnitVectors(up, dir);
+      /* the tip is what hits */
+      g.position.addScaledVector(dir, -WEAPONS[d.w].len / 2);
+    } else
+      g.quaternion
+        .setFromAxisAngle(up, Math.atan2(-d.vx, -d.vz))
+        .multiply(tumble.setFromAxisAngle(side, -(d.t + a * STEP) * (WEAPONS[d.w].one ? 15 : 10)));
+    mark(g, d, false);
+  }
+}
 export function drawDrops() {
+  drawThrown();
   for (const [d, g] of shown)
-    if (!state.drops.includes(d)) {
+    if (!state.drops.includes(d) && !state.thrown.includes(d)) {
       remove(g);
       shown.delete(d);
     }
   for (const d of state.drops) {
     let g = shown.get(d);
     if (!g) shown.set(d, (g = build(d)));
+    if (d.stick) {
+      /* standing in the ground, leaning the way it came in. Steeper than it flew, or the thrower would
+         look straight along the shaft and hardly see it */
+      dir.set(d.stick[0], 0, d.stick[2]).normalize().multiplyScalar(0.5).setY(-0.87);
+      const l = WEAPONS[d.w].len;
+      g.quaternion.setFromUnitVectors(up, dir);
+      g.position.set(d.x, -0.12, d.z).addScaledVector(dir, -l / 2);
+      mark(g, d, true);
+      continue;
+    }
     const t = state.now - d.at,
       u = clamp(t / FLIGHT, 0, 1);
-    g.position.set(lerp(d.x0, d.x, u), lerp(1.25, 0.04, u * u) + 0.9 * sin(u * PI), lerp(d.z0, d.z, u));
+    g.position.set(
+      lerp(d.x0, d.x, u),
+      lerp(d.y0 ?? 1.25, 0.04, u * u) + (d.y0 === undefined ? 0.9 : 0.25) * sin(u * PI),
+      lerp(d.z0, d.z, u),
+    );
     g.rotation.set(-PI / 2 - (1 - u) * PI * 3, d.yaw, 0);
-    const k = g.userData.mk;
-    if (k) {
-      k.visible = u === 1;
-      k.position.set(d.x, 0.75 + 0.06 * sin(state.now * 4), d.z);
-    }
+    mark(g, d, u === 1);
   }
 }

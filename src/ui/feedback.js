@@ -2,6 +2,7 @@ import { state } from '../core/state.js';
 import { clang, grunt, hiss, place, thud, tone } from '../audio/sound.js';
 import { FOES } from '../combat/foes.js';
 import { bearing } from '../combat/hits.js';
+import { WEAPONS } from '../combat/weapons.js';
 import { T } from '../core/settings.js';
 import { $, hypot, max, min, wrap } from '../core/util.js';
 import { LESSONS } from '../game/lessons.js';
@@ -97,7 +98,7 @@ export function react() {
       if (mine) {
         const g = e.zone === 'head';
         say(
-          `${e.around ? 'Around the block ' : e.man === 'accel' ? 'Accel ' : e.man === 'drag' ? 'Drag ' : ''}${e.sp ? 'Special ' : e.counter ? 'Counter ' : e.mode === 'riposte' ? 'Riposte ' : ''}${g ? 'Head hit ' : ''}${e.haft ? 'Haft ' : ''}${e.n}`,
+          `${e.around ? 'Around the block ' : e.man === 'accel' ? 'Accel ' : e.man === 'drag' ? 'Drag ' : ''}${e.sp ? 'Special ' : e.counter ? 'Counter ' : e.mode === 'riposte' ? 'Riposte ' : ''}${g ? 'Head hit ' : ''}${e.haft ? 'Haft ' : ''}${e.thrown ? 'Throw ' : ''}${e.n}`,
           g ? '#ffcb45' : '#fff',
         );
         $('mark').setAttribute('stroke', g ? '#ffcb45' : '#fff');
@@ -118,7 +119,7 @@ export function react() {
       burst(e.p, 20, '#ffe9a8', 5, 0.8);
       fz(0.055);
       if (us) state.shake = max(state.shake, 0.5);
-      if (mine) icon('ok', e.arrow ? 'Arrow blocked' : e.sp ? 'Special blocked' : 'Blocked. Strike now');
+      if (mine) icon('ok', e.thrown ? 'Throw blocked' : e.sp ? 'Special blocked' : 'Blocked. Strike now');
       else if (onme) icon('foe', 'They blocked');
     }
     if (e.type === 'counter') {
@@ -182,9 +183,18 @@ export function react() {
         icon('bad', `Out of stamina. You lost your ${e.w.toLowerCase()}`);
       }
     }
+    if (e.type === 'throw') {
+      grunt(e.f);
+      hiss(420, 1500, 0.3, 0.4, 1.2);
+    }
+    if (e.type === 'land') {
+      hiss(e.stick ? 900 : 500, 250, 0.09, 0.35);
+      thud(0.18);
+      burst(e.p, 6, '#c7ab7c', 2.2, 0.9);
+    }
     if (e.type === 'pickup') {
       hiss(1500, 3200, 0.16, 0.18);
-      if (mine) say(`Picked up ${e.f.W.n.toLowerCase()}`);
+      if (mine) say(`Picked up ${WEAPONS[e.w].n.toLowerCase()}`);
     }
     if (e.type === 'break') {
       clang(0.3);

@@ -247,7 +247,7 @@ export function initMenu() {
           .map((v) => `<td>${Math.round(v * 1000)}</td>`)
           .join(
             '',
-          )}<td>${w.slash[3]}, ${w.over[3]}, ${w.stab[3]}, ${w.sp[3]}</td><td>${Math.round(w.rg)}</td></tr>`,
+          )}<td>${w.slash[3]}, ${w.over[3]}, ${w.stab[3]}, ${w.sp[3]}</td><td>${w.throw}</td><td>${Math.round(w.rg)}</td></tr>`,
     )
     .join('');
   sliders('tune', SLIDERS);

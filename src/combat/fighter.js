@@ -16,7 +16,8 @@ import {
   swing,
   zoneAt,
 } from './poses.js';
-import { BANDAGE, DISARM, DRAW, HEAL, HEALT, HOLD, HP, PICKR, PICKUP, WEAPONS } from './weapons.js';
+import { BANDAGE, DISARM, DRAW, HEAL, HEALT, HOLD, HP, PICKR, PICKUP, THROW, WEAPONS } from './weapons.js';
+import { flies, launch } from './throw.js';
 import { CLASSES } from './classes.js';
 import { T } from '../core/settings.js';
 import { emit } from '../core/state.js';
@@ -99,6 +100,8 @@ export class Fighter {
     this.cls ??= 'knight';
     const C = CLASSES[this.cls];
     this.maxSt = C.stamina;
+    this.knives = C.knives || 0;
+    this.wantThrow = false;
     if (o.st === undefined) this.st = this.maxSt;
     if (o.hp === undefined) this.hp = this.maxHp = C.hp;
     this.poseNow();
@@ -111,7 +114,7 @@ export class Fighter {
   }
   /* weapon slots: the main weapon and a sidearm. Switching takes a moment and only works when you are not swinging */
   swap(i) {
-    if (this.lost[i] || (this.slot === i && this.w !== 'fists')) return;
+    if (this.lost[i] || (this.slot === i && !this.W.item)) return;
     if (!['idle', 'block', 'lock'].includes(this.state)) return;
     this.slot = i;
     this.w = this.slots[i];
@@ -135,9 +138,10 @@ export class Fighter {
       x *= m / r;
       z *= m / r;
     }
+    const knife = this.w === 'throwknife';
     state.drops.push({
       f: this,
-      slot: this.slot,
+      slot: knife ? -1 : this.slot,
       w: this.w,
       x0: this.x,
       z0: this.z,
@@ -146,7 +150,8 @@ export class Fighter {
       yaw: rnd() * PI * 2,
       at: state.now,
     });
-    this.lost[this.slot] = true;
+    if (knife) this.knives--;
+    else this.lost[this.slot] = true;
     this.w = 'fists';
     this.hold = false;
     this.opened(DISARM);
@@ -154,9 +159,39 @@ export class Fighter {
   }
   /* your own weapon lying within reach, once it has landed */
   near() {
-    return state.drops.find(
+    const l = state.drops.filter(
       (d) => d.f === this && state.now - d.at > 0.5 && hypot(d.x - this.x, d.z - this.z) < PICKR,
     );
+    return l.find((d) => d.slot >= 0) || l[0];
+  }
+  /* throw: draw back and aim for as long as wantThrow holds, then let go. Throws the weapon in hand,
+     or a knife from the belt, which goes in the hand for as long as it takes */
+  aim(knife) {
+    if (!['idle', 'block', 'lock'].includes(this.state) || this.st < THROW) return;
+    if (knife) {
+      if (this.knives < 1) return;
+      this.w = 'throwknife';
+    } else if (!this.W.throw || this.W.item) return;
+    this.wantBlock = false;
+    this.hold = false;
+    this.wantThrow = true;
+    this.set('aim', HOLD + T.hold + this.W.tw);
+    emit('windup', {
+      f: this,
+    });
+  }
+  toss() {
+    const knife = this.w === 'throwknife';
+    this.spend(THROW);
+    launch(this, knife ? -1 : this.slot);
+    if (knife) this.knives--;
+    else this.lost[this.slot] = true;
+    /* the pose the next state starts from belongs to an empty hand */
+    this.w = 'fists';
+    this.set('toss', 0.4);
+    emit('throw', {
+      f: this,
+    });
   }
   /* pick it up: takes PICKUP seconds, and a hit or a block stops it */
   pickup() {
@@ -183,6 +218,8 @@ export class Fighter {
       slots: sl,
       slot: 0,
       lost: [false, false],
+      knives: this.C.knives || 0,
+      wantThrow: false,
       bandages: 1,
       heal: 0,
       vx: 0,
@@ -204,6 +241,7 @@ export class Fighter {
       from: [...IDLE],
     });
     state.drops = state.drops.filter((d) => d.f !== this);
+    state.thrown = state.thrown.filter((d) => d.f !== this);
     this.poseNow();
     emit('swap', {
       f: this,
@@ -335,7 +373,7 @@ export class Fighter {
     });
   }
   feint(block) {
-    if (this.state === 'draw') {
+    if (this.state === 'draw' || this.state === 'aim') {
       this.hold = false;
       this.set('lock', 0.12);
       return;
@@ -501,6 +539,20 @@ export class Fighter {
         this.from,
         this.W.one ? [0.38, 0.98, 0.3, 0.25, -0.55, 0.8] : [0.34, 1.02, 0.34, 0.2, -0.62, 0.76],
         ease(min(1, this.t / 0.25)),
+      );
+    } else if (st === 'aim') {
+      /* a spear is held level by the ear, anything else cocked back over the shoulder */
+      const c = min(1, this.t / this.dur),
+        g = flies(this.w)
+          ? [0.32, 1.66, lerp(0.1, -0.22, ease(c)), -0.04, 0.06, 1]
+          : [this.W.one ? 0.34 : 0.46, this.W.one ? 1.62 : 1.8, lerp(0.1, -0.12, ease(c)), 0.16, 0.78, -0.6];
+      this.pose = blend(this.from, g, ease(min(1, c / 0.6)));
+    } else if (st === 'toss') {
+      const g = [0.06, 1.36, 0.74, -0.2, -0.35, 0.9];
+      this.pose = blend(
+        blend(this.from, g, out(min(1, this.t / 0.1))),
+        IDLE,
+        ease(clamp((this.t - 0.2) / 0.2, 0, 1)),
       );
     } else if (st === 'pickup') {
       /* reach down, then come back up */
@@ -732,6 +784,20 @@ export class Fighter {
         st = 0.2;
         A.sd = 1;
       }
+    } else if (s === 'aim') {
+      v = 12;
+      A.sd = 1;
+      tw = 0.75 * q;
+      ln = -0.14 * q;
+      hz = -0.08 * q;
+      st = -0.06 * q;
+    } else if (s === 'toss') {
+      v = 24;
+      tw = -0.6;
+      ln = 0.34;
+      hz = 0.14;
+      dip = 0.1;
+      st = 0.28;
     } else if (s === 'pickup') {
       v = 14;
       ln = 0.6;
@@ -918,21 +984,36 @@ export class Fighter {
         });
         this.set('idle');
       }
+    } else if (s === 'aim') {
+      if (this.wantBlock) this.set('block');
+      else if (this.t >= this.dur && !this.wantThrow) this.toss();
+      else if (this.t > this.dur + 1.5) {
+        /* holding a throw is tiring */
+        this.spend(12 * dt);
+        if (this.st <= THROW) this.wantThrow = false;
+      }
     } else if (s === 'pickup') {
       const d = this.near();
       if (this.wantBlock) this.set('block');
       else if (!d) this.set('idle');
       else if (this.t >= this.dur) {
         state.drops = state.drops.filter((o) => o !== d);
-        this.lost[d.slot] = false;
-        this.slot = d.slot;
-        this.w = d.w;
+        if (d.slot < 0) this.knives++;
+        else {
+          this.lost[d.slot] = false;
+          this.slot = d.slot;
+          this.w = d.w;
+        }
         this.set('idle');
         emit('pickup', {
           f: this,
+          w: d.w,
         });
       }
-    } else if (['lock', 'feint', 'flinch', 'dodge', 'loose', 'swap'].includes(s) && this.t >= this.dur)
+    } else if (
+      ['lock', 'feint', 'flinch', 'dodge', 'loose', 'swap', 'toss'].includes(s) &&
+      this.t >= this.dur
+    )
       this.set('idle');
     if (this.state === 'idle') {
       this.bounced = false;
@@ -940,8 +1021,10 @@ export class Fighter {
       if (this.W.bow) {
         if (this.hold) this.set('draw', DRAW);
       } else if (this.wantBlock) this.set('block');
-      /* disarmed: draw the weapon you still have, unless you are blocking with your fists */
-      else if (this.w === 'fists' && this.lost.includes(false)) this.swap(this.lost.indexOf(false));
+      /* empty-handed, or with a throwing knife: draw the weapon you still have, unless you are blocking */
+      else if (this.W.item && this.lost.includes(false))
+        this.swap(this.lost[this.slot] ? this.lost.indexOf(false) : this.slot);
+      else if (this.w === 'throwknife') this.w = 'fists';
       else if (q && state.now - q.t < 0.35) this.begin(q.k, q.s, 'normal', q.sp);
       this.queue = null;
     }
@@ -955,13 +1038,15 @@ export class Fighter {
       if (
         this.sprint &&
         mz > 0.5 &&
-        !['block', 'recovery', 'flinch', 'draw', 'bandage', 'pickup'].includes(this.state)
+        !['block', 'recovery', 'flinch', 'draw', 'bandage', 'pickup', 'aim', 'toss'].includes(this.state)
       )
         v = 4.9;
       v *=
         {
           bandage: 0.45,
           pickup: 0.3,
+          aim: 0.75,
+          toss: 0.8,
           block: 0.75,
           windup: 0.95,
           release: 1.05,

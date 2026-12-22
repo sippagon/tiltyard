@@ -3,6 +3,7 @@ import { state } from '../core/state.js';
 import { Brain } from '../ai/brain.js';
 import { Fighter } from '../combat/fighter.js';
 import { FOES } from '../combat/foes.js';
+import { stepThrown } from '../combat/throw.js';
 import { GOAL, HP, WEAPONS } from '../combat/weapons.js';
 import { CLASSES, CLASS_KEYS, classFor } from '../combat/classes.js';
 import { T, save } from '../core/settings.js';
@@ -37,6 +38,7 @@ export function newRound() {
   state.events = [];
   state.arrows = [];
   state.drops = [];
+  state.thrown = [];
   state.score = [0, 0];
   ended = 0;
   state.freeze = 0;
@@ -157,6 +159,7 @@ export function simStep(dt) {
   const war = FOES[T.foe].battle;
   for (const b of state.brains) b.step(dt, war && ended ? null : b.pick(dt) || (war ? null : state.me));
   for (const f of state.fighters) f.step(dt);
+  stepThrown(dt);
   if (war) {
     for (const f of state.fighters)
       if (f.dead && !ended && state.now > f.back) {

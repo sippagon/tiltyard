@@ -3,6 +3,7 @@ import { FOES } from '../combat/foes.js';
 import { bearing } from '../combat/hits.js';
 import { T } from '../core/settings.js';
 import { abs, clamp, hypot, lerp, max, min, rnd, wrap } from '../core/util.js';
+import { speed } from '../combat/throw.js';
 import { LESSONS, practiceAttacks } from '../game/lessons.js';
 
 /* ---------- Enemy brain: plays by the same rules, and only sees you after a reaction delay ---------- */
@@ -173,6 +174,22 @@ export class Brain {
       )
         this.guard = max(this.guard, 0.12);
     }
+    /* a throw: some guard as soon as they see it drawn back, others react to it in the air */
+    if (!L.practice) {
+      if (o.s !== 'aim') this.sawAim = false;
+      else if (!this.sawAim && o.t > 0.5) {
+        this.sawAim = true;
+        if (rnd() < L.parry * 0.5) this.guard = max(this.guard, 0.9);
+      }
+      for (const p of state.thrown) {
+        if (p.f.team === f.team || p.t < L.react * 0.7 || p.seen.has(f)) continue;
+        const l = hypot(f.x - p.x, f.z - p.z),
+          v = hypot(p.vx, p.vz) || 1;
+        if (l > 6 || ((f.x - p.x) * p.vx + (f.z - p.z) * p.vz) / (l * v || 1) < 0.95) continue;
+        p.seen.add(f);
+        if (rnd() < L.parry) this.guard = max(this.guard, l / v + 0.25);
+      }
+    }
     const ev = this.evade && state.now < this.evade.until ? this.evade : null;
     f.duck = !!ev && ev.do === 'duck';
     f.wantBlock = this.guard > 0 && !(f.state === 'windup' && f.atk.mode === 'riposte');
@@ -230,6 +247,7 @@ export class Brain {
       return;
     }
     if (f.state === 'bandage' && dist < 2.6 + ext && rnd() < 4 * dt * (L.parry || 0.3)) f.wantBlock = true;
+    if (this.hurl(dt, you, dist, passive)) return;
     const reach = dist < 2.05 + ext,
       mates = state.fighters.filter(
         (g) =>
@@ -329,7 +347,41 @@ export class Brain {
     this.fetch(dist, o);
     this.spread();
   }
-  /* disarmed: go back for the main weapon when there is room, and pick it up when nobody is swinging */
+  /* throwing: javelins, throwing axes and mallets often, belt knives now and then, at someone out of
+     reach with no teammate in the way. Aim errs more the slower the fighter's reactions */
+  hurl(dt, you, dist, passive) {
+    const f = this.f,
+      L = this.L;
+    if (f.state === 'aim') {
+      f.wantThrow = false;
+      if (dist < 1.8 || passive) f.feint();
+      const t = dist / speed(f.w),
+        q = { x: you.x + you.vx * t * 0.7, z: you.z + you.vz * t * 0.7 },
+        lim = 4 * dt;
+      f.yaw += clamp(wrap(bearing(f, q) + this.err - f.yaw), -lim, lim);
+      f.pitch = lerp(f.pitch, Math.atan2(1.2 - 1.62, max(1, dist)), 1 - Math.exp(-9 * dt));
+      f.mz = 0.2;
+      f.mx = this.turn * 0.4;
+      f.sprint = false;
+      return true;
+    }
+    if (f.state !== 'idle' || f.wantBlock || passive || L.practice || f.st < 35) return false;
+    const thrower = ['javelin', 'throwaxe', 'mallet'].includes(f.w);
+    if (dist < (thrower ? 3 : 4) || dist > 9 || abs(wrap(bearing(f, you) - f.yaw)) > 0.4) return false;
+    if (!thrower && f.knives < 1) return false;
+    if (rnd() > (thrower ? 1.4 : 0.12) * dt) return false;
+    const [fx, fz] = f.dir();
+    for (const g of state.fighters) {
+      if (g === f || g.dead || g.team !== f.team) continue;
+      const a = (g.x - f.x) * fx + (g.z - f.z) * fz;
+      if (a > 0 && a < dist && abs((g.x - f.x) * fz - (g.z - f.z) * fx) < 0.8) return false;
+    }
+    this.err = (rnd() * 2 - 1) * 0.3 * L.react;
+    f.aim(!thrower);
+    this.act = null;
+    return f.state === 'aim';
+  }
+  /* disarmed, or after a throw: go back for the main weapon when there is room, and pick it up when nobody is swinging */
   fetch(dist, o) {
     const f = this.f;
     if (!f.lost[0] || this.L.practice || f.state === 'windup' || f.state === 'release' || f.wantBlock) return;

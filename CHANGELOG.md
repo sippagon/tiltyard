@@ -4,6 +4,12 @@
 
 ### Changed
 
+- **Throwing:** hold T to draw back and aim, let go to throw the weapon in your hand; it costs
+  stamina, can be cancelled or blocked, and needs picking up again. Damage and windup are
+  Chivalry 2's for each weapon, with extra for the head and less for the legs. Spears and javelins
+  fly point first, the rest tumble; blades stick in the ground. Knights and Vanguards also carry two
+  throwing knives (key 4). Opponents throw, and guard against throws. Two new practice lessons, a
+  throw column in the weapon table, and an entry in the guide.
 - **Disarm:** a blow you have no stamina left to block knocks the weapon from your hands, half its
   damage gets through, and the attacker keeps the initiative. You draw your other weapon, or fight
   with your fists if both are gone. Stand over your weapon and press G to pick it up. Opponents
@@ -24,8 +30,7 @@
   clubs to polearms, spears, daggers, tools and throwing weapons, each with the game's timings,
   damage, special attack, reach and throw damage, a model built from parts, two-handed and
   polearm grips, and a hitting head (blows from the haft are weaker). Spears' slash is a low stab.
-  Loadout lists are grouped by kind; any weapon in slot 1, one-handed ones in slot 2. The throwing
-  knife is in the data but waits for throwing. Research notes in docs/research.
+  Loadout lists are grouped by kind; any weapon in slot 1, one-handed ones in slot 2. Research notes in docs/research.
 - Initiative stun now judges when blows connect, not just when they start, so it holds across the
   new weapons' range (141 of 144 tested pairings; the slowest two-handed swords can still be beaten
   to the punch by the quickest answers).

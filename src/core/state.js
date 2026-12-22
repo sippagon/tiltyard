@@ -2,6 +2,7 @@
 export const state = {
   ARENA: 10.6, // core/state
   arrows: [], // core/state
+  thrown: [], // core/state: weapons in the air (combat/throw.js)
   drops: [], // core/state: weapons on the ground, { f, slot, w, x0, z0, x, z, yaw, at }
   score: [0, 0], // core/state
   rounds: [0, 0], // core/state

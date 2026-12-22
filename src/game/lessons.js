@@ -28,6 +28,12 @@ export const LESSONS = [
   ['Kick', 'Your partner is holding block. Press F up close', (e) => e.type === 'kicked' && e.broke],
   ['Punish', 'Kick the block again, then attack while they are stunned', (e) => e.type === 'hit' && e.opened],
   ['Jab', 'Press R up close', (e) => e.type === 'kicked' && e.jab],
+  [
+    'Throw',
+    'Step back. Hold T to draw back, aim, and let go to throw your weapon',
+    (e) => e.type === 'hit' && e.thrown,
+  ],
+  ['Pick it up', 'Stand over your weapon, under the gold marker, and press G', (e) => e.type === 'pickup'],
   ['Block a swing', 'Your partner attacks now. Hold right click and face them', (e) => e.type === 'parry'],
   ['Riposte', 'Block, then attack at once', (e) => e.type === 'hit' && e.mode === 'riposte'],
   [

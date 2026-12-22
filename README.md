@@ -51,6 +51,7 @@ src/
     poses.js            weapon poses and swing curves, hit zones
     fighter.js          Fighter: state machine, movement, attacks, blade tracing
     hits.js             parry box, blocking, counters and damage (strike)
+    throw.js            thrown weapons: flight, hits, blocks, landing
   ai/brain.js           enemy AI, which plays by the same rules as the player
   game/
     match.js            rounds, spawning, the per-tick simulation step
@@ -66,7 +67,7 @@ src/
     post.js             finishing pass: brush filter, ink outlines, grading, grain; quality levels
     paint.js            brush-painted textures: sky, ground, pavilion cloth, castle stone
     arms.js             weapon models built from parts, one design per weapon
-    drops.js            weapons knocked to the ground
+    drops.js            weapons in the air and on the ground
   ui/
     menu.js             menu screens, loadout and settings
     controls.js         key rebinding screen
@@ -110,9 +111,17 @@ from `hits.js`). `state.drops` holds weapons on the ground; only the owner can p
 `fists` entry in `WEAPONS` is what an empty-handed fighter uses. Tiring out while holding a block, or
 being kicked, breaks the guard but does not disarm.
 
+## Throwing
+
+`Fighter.aim` draws back and `Fighter.toss` lets go; `combat/throw.js` flies the weapon
+(`state.thrown`), hits or is blocked, and then moves the same object to `state.drops`. Damage
+(`throw`), windup (`tw`) and stamina cost are Chivalry 2 numbers; flight speeds, the arc and the head
+and leg multipliers are our own. Throwing knives come from the belt (`knives` in `classes.js`) and
+use slot -1.
+
 ## Weapons
 
-All 40 Chivalry 2 melee weapons plus the throwing knife (an item until throwing is added) are in
+All 40 Chivalry 2 melee weapons plus the throwing knife (a belt item, not a loadout choice) are in
 `combat/weapons.js`. Timings, damage, heavy bonus, special attacks, reach and throw damage come
 from the community data set ([chivalry2-weapons](https://github.com/Chiv2-Community/chivalry2-weapons),
 GPL-3.0: we use its numbers, not its files); motion style and balance levers come from a few

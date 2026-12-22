@@ -52,10 +52,15 @@ export function press(c, down) {
   }
   if (!down) {
     unhold(c);
+    if (a === 'throw' || a === 'knife') state.me.wantThrow = false;
     return true;
   }
   if (a === 'slot1' || a === 'slot2') state.me.swap(a === 'slot1' ? 0 : 1);
-  else if (a === 'pickup') state.me.pickup();
+  else if (a === 'throw' || a === 'knife') {
+    state.me.aim(a === 'knife');
+    /* the wheel has no release: it throws as soon as the arm is back */
+    if (c[0] === 'W') state.me.wantThrow = false;
+  } else if (a === 'pickup') state.me.pickup();
   else if (a === 'bandage') state.me.bandage();
   else if (a === 'view') {
     T.view = T.view === 'tp' ? 'fp' : 'tp';
