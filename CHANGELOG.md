@@ -4,6 +4,11 @@
 
 ### Changed
 
+- **Losing an arm:** an edged swing to the body that would only just have killed takes an arm instead,
+  as in Chivalry 2. Two-handed weapons and shields fall, as does whatever the sword arm held; you go on
+  with a one-handed weapon in the arm you have left, and blocks cost more. You bleed out in 14 seconds unless you deal 40 damage, make a
+  kill or finish a bandage. Once a life; the practice partner is spared. Opponents follow the same
+  rule and attack harder while bleeding. With severed parts off in Settings the arm hangs useless.
 - **New fighters:** each class has its own body: a Knight in a great helm and plate, a Footman in a
   kettle hat and mail, a Vanguard in a nasal helm with a fur mantle, an Archer in a hood and leathers.
   Shaped limbs, gauntlets that close round the grip, boots, faces under the open helms, a surcoat

@@ -16,8 +16,28 @@ import {
   swing,
   zoneAt,
 } from './poses.js';
-import { BANDAGE, DISARM, DRAW, HEAL, HEALT, HOLD, HP, PICKR, PICKUP, THROW, WEAPONS } from './weapons.js';
-import { flies, launch } from './throw.js';
+import {
+  BANDAGE,
+  BLEED,
+  DISARM,
+  DRAW,
+  HEAL,
+  HEALT,
+  HOLD,
+  HP,
+  OVERKILL,
+  PICKR,
+  PICKUP,
+  STUMP,
+  THROW,
+  WEAPONS,
+  WIND,
+  WINDHP,
+  flies,
+  oneArm,
+  severs,
+} from './weapons.js';
+import { launch } from './throw.js';
 import { CLASSES } from './classes.js';
 import { T } from '../core/settings.js';
 import { emit } from '../core/state.js';
@@ -95,6 +115,9 @@ export class Fighter {
     /* the slot in hand, and which slots' weapons are on the ground */
     this.slot = 0;
     this.lost = [false, false];
+    /* the arm that is gone (0 the right, 1 the left, null neither), and the bleeding it causes */
+    this.armless = null;
+    this.bleed = null;
     /* the class sets health, the top of the stamina bar and pace; a fighter given its own health
        (a duel opponent's level) keeps it */
     this.cls ??= 'knight';
@@ -112,9 +135,16 @@ export class Fighter {
   get W() {
     return WEAPONS[this.w];
   }
+  /* can this fighter hold it: anything with two arms, a one-handed weapon with one */
+  can(w) {
+    return this.armless === null || oneArm(w);
+  }
+  has(i) {
+    return !this.lost[i] && this.can(this.slots[i]);
+  }
   /* weapon slots: the main weapon and a sidearm. Switching takes a moment and only works when you are not swinging */
   swap(i) {
-    if (this.lost[i] || (this.slot === i && !this.W.item)) return;
+    if (!this.has(i) || (this.slot === i && !this.W.item)) return;
     if (!['idle', 'block', 'lock'].includes(this.state)) return;
     this.slot = i;
     this.w = this.slots[i];
@@ -128,6 +158,12 @@ export class Fighter {
   /* a blow you had no stamina left to block knocks the weapon out of your hands. It lands behind you
      or to a side; you stagger, then draw what you have left (see step) */
   disarm(by) {
+    this.letGo(by);
+    this.opened(DISARM);
+    this.st = min(45, this.maxSt);
+  }
+  /* the weapon in hand falls to the ground */
+  letGo(by) {
     const a = Math.atan2(this.x - by.x, this.z - by.z) + (rnd() < 0.5 ? -1 : 1) * (0.4 + rnd() * 0.9),
       l = 1.1 + rnd() * 0.8;
     let x = this.x + sin(a) * l,
@@ -154,13 +190,55 @@ export class Fighter {
     else this.lost[this.slot] = true;
     this.w = 'fists';
     this.hold = false;
-    this.opened(DISARM);
-    this.st = min(45, this.maxSt);
+  }
+  /* a blow that would only just have killed takes an arm instead: the one on the side it struck. Both
+     hands' weapon falls, or the sword arm's; you go on with what one hand can hold, and bleed.
+     Returns whether it did. It happens once a life; the practice partner keeps its arms */
+  maim(by, p, zone, w, k, haft) {
+    if (
+      zone !== 'body' ||
+      this.armless !== null ||
+      this.hp <= -OVERKILL ||
+      by.team === this.team ||
+      FOES[T.foe].practice ||
+      !severs(w, k, haft)
+    )
+      return false;
+    const i = (p[0] - this.x) * cos(this.yaw) - (p[2] - this.z) * sin(this.yaw) > 0 ? 0 : 1;
+    this.armless = i;
+    this.hp = STUMP;
+    this.heal = 0;
+    this.bleed = { t: BLEED, dealt: 0, by };
+    if (this.w !== 'fists' && (i === 0 || !this.can(this.w))) this.letGo(by);
+    /* thrown back out of the next swing's reach, more or less */
+    const l = hypot(this.x - by.x, this.z - by.z) || 1;
+    this.vx += ((this.x - by.x) / l) * 3;
+    this.vz += ((this.z - by.z) / l) * 3;
+    emit('maim', {
+      f: by,
+      d: this,
+      i,
+      p,
+      dir: [this.hitA.x, this.hitA.z],
+    });
+    return true;
+  }
+  /* damage you deal while bleeding out earns a second wind */
+  dealt(n) {
+    if (!this.bleed || this.dead) return;
+    this.bleed.dealt += n;
+    if (this.bleed.dealt < WIND) return;
+    this.bleed = null;
+    this.hp = max(this.hp, WINDHP);
+    emit('wind', {
+      f: this,
+    });
   }
   /* your own weapon lying within reach, once it has landed */
   near() {
     const l = state.drops.filter(
-      (d) => d.f === this && state.now - d.at > 0.5 && hypot(d.x - this.x, d.z - this.z) < PICKR,
+      (d) =>
+        d.f === this && this.can(d.w) && state.now - d.at > 0.5 && hypot(d.x - this.x, d.z - this.z) < PICKR,
     );
     return l.find((d) => d.slot >= 0) || l[0];
   }
@@ -218,6 +296,8 @@ export class Fighter {
       slots: sl,
       slot: 0,
       lost: [false, false],
+      armless: null,
+      bleed: null,
       knives: this.C.knives || 0,
       wantThrow: false,
       bandages: 1,
@@ -892,7 +972,12 @@ export class Fighter {
       this.heal -= dt;
       this.hp = min(this.maxHp, this.hp + (HEAL / HEALT) * dt);
     }
-    if (FOES[T.foe].battle && this.calm > 7 && !this.dead) this.hp = min(this.maxHp, this.hp + 7 * dt);
+    if (this.bleed && !this.dead) {
+      this.bleed.t -= dt;
+      if (this.bleed.t <= 0) this.die(this.bleed.by);
+    }
+    if (FOES[T.foe].battle && this.calm > 7 && !this.dead && !this.bleed)
+      this.hp = min(this.maxHp, this.hp + 7 * dt);
     this.rip = max(0, this.rip - dt);
     this.dodgeCd -= dt;
     this.rest -= dt;
@@ -979,6 +1064,7 @@ export class Fighter {
       else if (this.t >= this.dur) {
         this.bandages--;
         this.heal = HEALT;
+        this.bleed = null;
         emit('healed', {
           f: this,
         });
@@ -1022,8 +1108,8 @@ export class Fighter {
         if (this.hold) this.set('draw', DRAW);
       } else if (this.wantBlock) this.set('block');
       /* empty-handed, or with a throwing knife: draw the weapon you still have, unless you are blocking */
-      else if (this.W.item && this.lost.includes(false))
-        this.swap(this.lost[this.slot] ? this.lost.indexOf(false) : this.slot);
+      else if (this.W.item && (this.has(0) || this.has(1)))
+        this.swap(this.has(this.slot) ? this.slot : this.has(0) ? 0 : 1);
       else if (this.w === 'throwknife') this.w = 'fists';
       else if (q && state.now - q.t < 0.35) this.begin(q.k, q.s, 'normal', q.sp);
       this.queue = null;
@@ -1229,11 +1315,13 @@ export class Fighter {
       return;
     }
     this.hp = 0;
+    this.bleed = null;
     this.deaths++;
     this.back = state.now + 4;
     if (by.team !== this.team) {
       state.score[by.team]++;
       by.kills++;
+      by.dealt(WIND);
     }
     this.set('dead');
     this.atk = null;

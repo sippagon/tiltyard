@@ -1,7 +1,7 @@
 import { state } from '../core/state.js';
 import { FOES } from '../combat/foes.js';
 import { bearing } from '../combat/hits.js';
-import { GOAL, WEAPONS } from '../combat/weapons.js';
+import { GOAL, WEAPONS, WIND } from '../combat/weapons.js';
 import { T } from '../core/settings.js';
 import { $, abs, clamp, hypot, max, wrap } from '../core/util.js';
 import { keyName } from '../input/bindings.js';
@@ -59,7 +59,8 @@ export function hud() {
         }
       }
     bars[0].style.visibility = aim ? 'visible' : 'hidden';
-    if (aim) bars[0].firstChild.textContent = `${aim.name} · ${aim.C.n} · ${aim.W.n}`;
+    if (aim)
+      bars[0].firstChild.textContent = `${aim.name} · ${aim.C.n} · ${aim.W.n}${aim.armless === null ? '' : ' · one arm'}`;
   }
   $('score').textContent =
     `${state.me.W.n}. ` +
@@ -74,7 +75,7 @@ export function hud() {
     const f = war ? aim : state.fighters[i + 1];
     if (!f) return;
     if (!war) {
-      const n = `${f.name} · ${f.C.n} · ${f.W.n}`;
+      const n = `${f.name} · ${f.C.n} · ${f.W.n}${f.armless === null ? '' : ' · one arm'}`;
       if (d.firstChild.textContent !== n) d.firstChild.textContent = n;
     }
     const x = d.querySelectorAll('i');
@@ -113,7 +114,7 @@ export function hud() {
           ? 'Release to throw'
           : p[1];
   }
-  const sl = `${state.me.slots.map((w, i) => `<span class="${state.me.lost[i] ? 'out' : state.me.slot === i ? 'on' : ''}"><b>${keyName(state.BIND['slot' + (i + 1)][0] || '')}</b>${WEAPONS[w].n}</span>`).join('')}<span class="${state.me.bandages ? '' : 'out'}${state.me.heal > 0 || state.me.state === 'bandage' ? ' on' : ''}"><b>${keyName(state.BIND.bandage[0] || '')}</b>Bandage ${state.me.bandages}</span>${state.me.C.knives ? `<span class="${state.me.w === 'throwknife' ? 'on' : state.me.knives ? '' : 'out'}"><b>${keyName(state.BIND.knife[0] || '')}</b>Knives ${state.me.knives}</span>` : ''}`;
+  const sl = `${state.me.slots.map((w, i) => `<span class="${!state.me.has(i) ? 'out' : state.me.slot === i ? 'on' : ''}"><b>${keyName(state.BIND['slot' + (i + 1)][0] || '')}</b>${WEAPONS[w].n}</span>`).join('')}<span class="${state.me.bandages ? '' : 'out'}${state.me.heal > 0 || state.me.state === 'bandage' ? ' on' : ''}"><b>${keyName(state.BIND.bandage[0] || '')}</b>Bandage ${state.me.bandages}</span>${state.me.C.knives ? `<span class="${state.me.w === 'throwknife' ? 'on' : state.me.knives ? '' : 'out'}"><b>${keyName(state.BIND.knife[0] || '')}</b>Knives ${state.me.knives}</span>` : ''}`;
   if (sl !== hud.sl) {
     hud.sl = sl;
     $('slots').innerHTML = sl;
@@ -125,6 +126,16 @@ export function hud() {
     hud.pk = pk;
     $('pickhint').innerHTML = pk;
     $('pickhint').hidden = !pk;
+  }
+  /* bleeding out */
+  const bl = state.me.dead ? null : state.me.bleed,
+    bt = bl
+      ? `<b>Bleeding out: ${Math.ceil(bl.t)}</b>${Math.ceil(WIND - bl.dealt)} more damage${state.me.bandages ? ' or a bandage' : ''} saves you`
+      : '';
+  if (bt !== hud.bt) {
+    hud.bt = bt;
+    $('bleed').innerHTML = bt;
+    $('bleed').hidden = !bt;
   }
   $('hurt').style.opacity = max(state.hurt, state.me.hp < 35 && !state.me.dead ? 0.35 : 0);
 }

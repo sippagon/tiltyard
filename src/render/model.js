@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { state } from '../core/state.js';
 import { FOES } from '../combat/foes.js';
+import { BLEED } from '../combat/weapons.js';
 import { blend } from '../combat/poses.js';
 import { T } from '../core/settings.js';
 import { PI, abs, clamp, cos, ease, fxRnd, hypot, lerp, max, min, sin, sqrt } from '../core/util.js';
@@ -124,7 +125,8 @@ export class Model {
       if (own && !i) this.boot = [m];
       return [part.thigh, part.shin, part.boot].map((g) => add(g, m));
     });
-    this.lost = null;
+    /* what has been cut off: { kind, i, cap } each */
+    this.cuts = [];
     this.add = add;
     this.mt = {
       steel,
@@ -275,15 +277,21 @@ export class Model {
     this.coat.map.needsUpdate = true;
     this.marked = true;
   }
+  gone(kind, i = 0) {
+    return this.cuts.find((c) => c.kind === kind && c.i === i);
+  }
   /* cut a part off: 'head', or an arm or leg as ['arm' | 'leg', 0 right, 1 left]. The part flies off
      and the stump bleeds; draw() leaves the rest of the limb out until the fighter is back */
   sever(kind, i = 0, dir = [0, 0]) {
-    if (this.lost) return;
+    if (this.gone(kind, i)) return;
     /* a body that is not on screen (yours, in first person) has not been posed lately */
     this.draw(0);
-    this.fell = true;
-    const cap = wound(kind === 'head' ? 0.066 : kind === 'arm' ? 0.05 : 0.066);
-    this.lost = { kind, i, cap };
+    this.fell = this.f.dead;
+    const cap = wound(kind === 'head' ? 0.066 : kind === 'arm' ? 0.05 : 0.066),
+      cut = { kind, i, cap };
+    this.cuts.push(cut);
+    /* your own first-person body: the arm is gone, and the rest is drawn by the body others see */
+    if (this.own) return;
     this.g.add(cap);
     const g = new THREE.Group(),
       copy = (o, y = 0, l = 1) => {
@@ -324,13 +332,16 @@ export class Model {
       kind === 'head' ? 0.12 : 0.055,
       kind !== 'head',
     );
-    spout((v) => (this.lost?.cap === cap ? v.copy(cap.position) : false), 2.4, kind === 'head' ? 1.3 : 0.9);
+    const at = (v) => (this.cuts.includes(cut) ? v.copy(cap.position) : false);
+    spout(at, 2.4, kind === 'head' ? 1.3 : 0.9);
+    /* still alive: it goes on bleeding until it is bound or you get your second wind */
+    if (!this.f.dead) spout((v) => (this.f.bleed ? at(v) : false), BLEED + 4, 0.22);
   }
   /* back from the dead: whole and clean */
   mend() {
-    if (this.lost) {
-      this.g.remove(this.lost.cap);
-      this.lost = null;
+    if (this.cuts.length) {
+      for (const c of this.cuts) this.g.remove(c.cap);
+      this.cuts = [];
       this.head.visible = true;
       for (const l of [...this.arm, ...this.leg]) for (const o of l) o.visible = true;
     }
@@ -373,6 +384,12 @@ export class Model {
       const n = w(lerp(-0.1, 0.1, f.pull), 1.5, lerp(0.52, 0.06, f.pull));
       return f.state === 'draw' ? n : w(0.2, 1.14, 0.34);
     }
+    /* one arm: the left takes over the grip if the right is gone. With severed parts turned off in the
+       settings the useless arm is still there, and hangs */
+    if (f.armless !== null && !fa) {
+      if (f.armless === (s > 0 ? 0 : 1)) return w(0.27 * s, 0.82, 0.06 + 0.05 * sin(f.walk) * f.an.run);
+      if (s < 0) return a.clone().addScaledVector(d, 0.04);
+    }
     if (s > 0) return a.clone().addScaledVector(d, 0.04);
     if (f.state === 'bandage' && !W.shield) {
       const t = f.t * 9;
@@ -403,8 +420,7 @@ export class Model {
     }
     if (this.fell && !f.dead) this.mend();
     this.fell = f.dead;
-    const lost = this.lost,
-      W = f.W,
+    const W = f.W,
       c = f.crouch,
       sy = sin(f.yaw),
       cy = cos(f.yaw),
@@ -482,10 +498,11 @@ export class Model {
           ),
         ),
       );
-    if (lost?.kind === 'head') {
+    const off = this.gone('head');
+    if (off) {
       this.head.visible = false;
-      lost.cap.position.copy(loc(0, 0.69, 0));
-      lost.cap.quaternion.copy(q);
+      off.cap.position.copy(loc(0, 0.69, 0));
+      off.cap.quaternion.copy(q);
     }
     {
       /* the skirt hangs down whatever the body does, trails behind a run and swings with the stride */
@@ -642,13 +659,13 @@ export class Model {
           this.own && !fa
             ? hand.clone().add(V(cy * s * 0.1 + sy * 0.16, -0.22, -sy * s * 0.1 + cy * 0.16))
             : this.joint(sh, hand, 0.31, V(cy * s * (ov ? 2 : 0.6), -1, -sy * s * (ov ? 2 : 0.6)));
-      const cut = lost?.kind === 'arm' && lost.i === i;
+      const cut = this.gone('arm', i);
       if (cut) {
         /* a stump: the upper part of the arm, and the wound at its end */
         const m = sh.clone().lerp(e, 0.45);
         this.span(A[0], m, sh);
-        lost.cap.position.copy(m);
-        lost.cap.quaternion.setFromUnitVectors(YUP, m.sub(sh).normalize());
+        cut.cap.position.copy(m);
+        cut.cap.quaternion.setFromUnitVectors(YUP, m.sub(sh).normalize());
         A[1].visible = A[2].visible = false;
         return;
       }
@@ -656,7 +673,7 @@ export class Model {
       this.span(A[1], hand, e);
       A[2].position.copy(hand);
       /* a hand on the weapon closes round it; a free one hangs from the forearm */
-      if (s > 0 || (!W.one && f.state !== 'jab' && f.state !== 'bandage' && !f.gb))
+      if (s > 0 || f.armless === 0 || (!W.one && f.state !== 'jab' && f.state !== 'bandage' && !f.gb))
         A[2].quaternion.copy(this.sword.quaternion);
       else A[2].quaternion.copy(A[1].quaternion);
     });
@@ -706,11 +723,12 @@ export class Model {
           0.45,
           V(-sy + cy * s * (0.2 + 0.5 * c), 0.1 + toe * 0.8, -cy - sy * s * (0.2 + 0.5 * c)),
         );
-      if (lost?.kind === 'leg' && lost.i === i) {
+      const cut = this.gone('leg', i);
+      if (cut) {
         const m = hip.clone().lerp(kn, 0.55);
         this.span(L[0], m, hip);
-        lost.cap.position.copy(m);
-        lost.cap.quaternion.setFromUnitVectors(YUP, m.sub(hip).normalize());
+        cut.cap.position.copy(m);
+        cut.cap.quaternion.setFromUnitVectors(YUP, m.sub(hip).normalize());
         L[1].visible = L[2].visible = false;
         return;
       }

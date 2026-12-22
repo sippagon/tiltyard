@@ -1,5 +1,6 @@
 import { state } from '../core/state.js';
 import { flow } from './poses.js';
+import { ONEARM } from './weapons.js';
 import { armour } from './classes.js';
 import { FOES } from './foes.js';
 import { T } from '../core/settings.js';
@@ -141,7 +142,13 @@ export function strike(a, d, zone, p, haft) {
       bounce();
       D.gt = max(D.gt, state.now + AUTOPARRY_CHAIN);
     } else {
-      d.spend(((a.stat(A)[3] + (A.heavy ? a.W.hv : 0)) / 3) * (A.heavy ? 1.35 : 1) * a.W.drain * d.W.guard);
+      d.spend(
+        ((a.stat(A)[3] + (A.heavy ? a.W.hv : 0)) / 3) *
+          (A.heavy ? 1.35 : 1) *
+          a.W.drain *
+          d.W.guard *
+          (d.armless === null ? 1 : ONEARM),
+      );
       const l = hypot(d.x - a.x, d.z - a.z) || 1;
       d.vx += ((d.x - a.x) / l) * 1.5;
       d.vz += ((d.z - a.z) / l) * 1.5;
@@ -217,7 +224,8 @@ export function strike(a, d, zone, p, haft) {
     why,
     dir: [d.hitA.x, d.hitA.z],
   });
-  if (d.hp <= 0) d.die(a);
+  if (!ally) a.dealt(n);
+  if (d.hp <= 0 && !d.maim(a, p, zone, a.w, A.k, haft)) d.die(a);
   else {
     d.set('flinch', stun(a, d, A));
     d.queue = null;

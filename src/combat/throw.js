@@ -5,7 +5,7 @@ import { armour } from './classes.js';
 import { FOES } from './foes.js';
 import { inBox } from './hits.js';
 import { zoneAt } from './poses.js';
-import { WEAPONS } from './weapons.js';
+import { ONEARM, WEAPONS, flies } from './weapons.js';
 
 /* Thrown weapons. One is a point that flies in an arc from the thrower's shoulder, hits the first
    enemy it meets or is turned aside by a guard, and then becomes a weapon on the ground: the same
@@ -15,7 +15,6 @@ import { WEAPONS } from './weapons.js';
 const G = 9;
 /* throws are sighted in at this distance: there, a weapon lands on the crosshair */
 const ZERO = 6;
-export const flies = (w) => WEAPONS[w].cat === 'spear' || w === 'goedendag' || w === 'javelin';
 export const speed = (w) => (w === 'javelin' ? 22 : flies(w) ? 19 : WEAPONS[w].one ? 17 : 14.5);
 
 export function launch(f, slot) {
@@ -99,7 +98,7 @@ function meet(o, d) {
     n0 = w.throw * armour(d.cls, w.dt) * T.dmg;
   if (!ally && guarding(d) && abs(wrap(to - d.yaw)) < 2.1 && inBox(d, o.x, o.y, o.z)) {
     const auto = d.state !== 'block';
-    if (!auto) d.spend((w.throw / 3) * d.W.guard);
+    if (!auto) d.spend((w.throw / 3) * d.W.guard * (d.armless === null ? 1 : ONEARM));
     const spent = !auto && d.st <= 0;
     if (spent && !d.W.item && !(FOES[T.foe].practice && d !== state.me)) {
       const n = n0 / 2,
@@ -140,7 +139,8 @@ function meet(o, d) {
     cut: was === 'windup' || was === 'release',
     dir: [d.hitA.x, d.hitA.z],
   });
-  if (d.hp <= 0) d.die(a);
+  if (!ally) a.dealt(n);
+  if (d.hp <= 0 && !d.maim(a, p, zone, o.w, 'throw')) d.die(a);
   else {
     d.set('flinch', 0.55 + w.stag);
     d.queue = null;

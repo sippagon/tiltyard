@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { state } from '../core/state.js';
 import { PI, clamp, lerp, sin } from '../core/util.js';
-import { flies } from '../combat/throw.js';
-import { WEAPONS } from '../combat/weapons.js';
+import { WEAPONS, flies } from '../combat/weapons.js';
 import { STEP } from './interp.js';
 import { buildArms } from './arms.js';
 import { mergeRigid } from './model.js';

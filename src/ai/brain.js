@@ -199,6 +199,8 @@ export class Brain {
       if (rnd() < L.pun) this.next = min(this.next, 0.04);
     }
     if (o.gb && !passive) this.next = min(this.next, 0);
+    /* bleeding out: nothing to lose, so attack for a second wind */
+    if (f.bleed) this.next = min(this.next, 0.3);
     if (
       o.s === 'block' &&
       o.t > 0.5 &&
@@ -239,7 +241,7 @@ export class Brain {
       f.bandages &&
       f.hp < f.maxHp * 0.45 &&
       f.state === 'idle' &&
-      dist > 4.2 + ext &&
+      dist > (f.bleed ? 3.2 : 4.2) + ext &&
       !L.practice &&
       rnd() < 1.5 * dt
     ) {
@@ -384,7 +386,15 @@ export class Brain {
   /* disarmed, or after a throw: go back for the main weapon when there is room, and pick it up when nobody is swinging */
   fetch(dist, o) {
     const f = this.f;
-    if (!f.lost[0] || this.L.practice || f.state === 'windup' || f.state === 'release' || f.wantBlock) return;
+    if (
+      !f.lost[0] ||
+      !f.can(f.slots[0]) ||
+      this.L.practice ||
+      f.state === 'windup' ||
+      f.state === 'release' ||
+      f.wantBlock
+    )
+      return;
     const d = state.drops.find((x) => x.f === f && x.slot === 0);
     if (!d) return;
     const dx = d.x - f.x,

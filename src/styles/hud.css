@@ -316,6 +316,20 @@
   font-size: 22px;
 }
 
+#bleed {
+  position: absolute;
+  left: 50%;
+  bottom: 192px;
+  transform: translateX(-50%);
+  background: #7c0d16d0;
+  padding: 6px 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+#bleed b {
+  margin-right: 10px;
+  font-variant-numeric: tabular-nums;
+}
 #pickhint {
   position: absolute;
   left: 50%;

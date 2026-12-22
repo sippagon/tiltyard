@@ -2,8 +2,7 @@ import { state } from '../core/state.js';
 import { clang, grunt, hiss, place, thud, tone } from '../audio/sound.js';
 import { FOES } from '../combat/foes.js';
 import { bearing } from '../combat/hits.js';
-import { flies } from '../combat/throw.js';
-import { WEAPONS } from '../combat/weapons.js';
+import { WEAPONS, severs } from '../combat/weapons.js';
 import { T } from '../core/settings.js';
 import { $, hypot, max, min, wrap } from '../core/util.js';
 import { LESSONS } from '../game/lessons.js';
@@ -71,8 +70,7 @@ function jolt(f, by, amp) {
 function wounded(e) {
   const w = WEAPONS[e.w],
     edged = w.dt !== 'blunt',
-    dead = e.d.dead,
-    swept = e.k !== 'stab' && !(e.k === 'slash' && w.y?.low) && !(e.thrown && flies(e.w));
+    dead = e.d.dead;
   if (e.haft || T.gore === 'off') {
     burst(e.p, 6, '#c7ab7c', 3.4, 1.1, e.dir);
     return;
@@ -84,11 +82,12 @@ function wounded(e) {
   }
   if (!dead) return;
   pool(e.d);
-  if (T.gore !== 'full' || !edged || !swept) return;
+  if (T.gore !== 'full' || !severs(e.w, e.k, e.haft)) return;
   const d = e.d,
     /* which side it struck: 0 the right, 1 the left */
-    i = (e.p[0] - d.x) * Math.cos(d.yaw) - (e.p[2] - d.z) * Math.sin(d.yaw) > 0 ? 0 : 1,
-    kind = e.zone === 'head' ? 'head' : e.zone === 'legs' ? 'leg' : 'arm';
+    side = (e.p[0] - d.x) * Math.cos(d.yaw) - (e.p[2] - d.z) * Math.sin(d.yaw) > 0 ? 0 : 1,
+    kind = e.zone === 'head' ? 'head' : e.zone === 'legs' ? 'leg' : 'arm',
+    i = kind === 'head' ? 0 : kind === 'arm' && d.armless === side ? 1 - side : side;
   /* you have a body for each view; the one seen from outside loses the part */
   for (const m of state.models) if (m.f === d && !m.own) m.sever(kind, i, e.dir);
   hiss(1400, 300, 0.2, 0.5);
@@ -212,6 +211,24 @@ export function react() {
         say(`-${e.n}`, '#ff9a9a');
         icon('bad', `Out of stamina. You lost your ${e.w.toLowerCase()}`);
       }
+    }
+    if (e.type === 'maim') {
+      thud(0.7);
+      hiss(1400, 300, 0.2, 0.5);
+      grunt(e.d);
+      fz(0.12);
+      if (T.gore === 'full') for (const m of state.models) if (m.f === e.d) m.sever('arm', e.i, e.dir);
+      if (us) state.cheer = 1;
+      if (mine) say(T.gore === 'full' ? 'You took their arm off' : 'You ruined their arm', '#ffcb45');
+      else if (onme)
+        icon('bad', T.gore === 'full' ? 'You lost an arm. Fight on' : 'Your arm is useless. Fight on');
+    }
+    if (e.type === 'wind') {
+      tone(330, 660, 0.4, 0.16);
+      if (mine) {
+        icon('ok', 'Second wind');
+        state.cheer = 1;
+      } else if (hypot(e.f.x - state.me.x, e.f.z - state.me.z) < 6) say('They got a second wind', '#ff9a9a');
     }
     if (e.type === 'throw') {
       grunt(e.f);

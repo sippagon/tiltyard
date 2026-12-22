@@ -113,6 +113,14 @@ from `hits.js`). `state.drops` holds weapons on the ground; only the owner can p
 `fists` entry in `WEAPONS` is what an empty-handed fighter uses. Tiring out while holding a block, or
 being kicked, breaks the guard but does not disarm.
 
+## Losing an arm
+
+`Fighter.maim` decides whether a killing blow takes an arm instead: an edged swing or thrown axe
+(`severs` in `weapons.js`) to the body, by no more than `OVERKILL` damage, once a life. `armless` is the
+arm that is gone and `bleed` the countdown; `Fighter.dealt` counts damage toward the second wind.
+Chivalry 2 has this rule but does not publish its numbers, so the ones in `weapons.js` are ours, as
+is a bandage stopping the bleeding. Losing both arms, and its headbutt, are not in.
+
 ## Throwing
 
 `Fighter.aim` draws back and `Fighter.toss` lets go; `combat/throw.js` flies the weapon
@@ -145,8 +153,8 @@ The look is cel-shaded and painterly:
   a head or limb is one mesh however many pieces it has. Only the surcoat has a texture, painted
   per fighter so blood can be painted onto it.
 - **Blood.** `render/gore.js` draws all drops and stains as two instanced meshes. It uses `fxRnd` and
-  the fight never reads it. Severing happens on killing blows only; losing a limb and fighting on,
-  as in Chivalry 2, is not in.
+  the fight never reads it. Heads and legs come off on killing blows only; for arms see
+  Losing an arm.
 - **Finishing pass.** `render/post.js` draws the scene off-screen, then one full-screen shader
   inks outlines from depth, tone-maps, grades the colour, and adds paper grain and a vignette. On
   High it first applies a brush (Kuwahara) filter.

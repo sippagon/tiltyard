@@ -1292,4 +1292,25 @@ export const DRAW = 0.75,
   PICKUP = 0.6,
   PICKR = 1.1,
   /* stamina a throw costs (Chivalry 2: 17.5) */
-  THROW = 17.5;
+  THROW = 17.5,
+  /* losing an arm. A blow to the body that kills by no more than OVERKILL takes the arm instead and
+     leaves STUMP health; you bleed out in BLEED seconds unless you deal WIND damage, kill, or finish
+     a bandage. A second wind brings you back to at least WINDHP. A one-armed block costs ONEARM times
+     the stamina. Chivalry 2 has the same rule but does not publish its numbers: these are ours */
+  OVERKILL = 25,
+  STUMP = 15,
+  BLEED = 14,
+  WIND = 40,
+  WINDHP = 45,
+  ONEARM = 1.35;
+/* flies point first when thrown */
+export const flies = (w) => WEAPONS[w].cat === 'spear' || w === 'goedendag' || w === 'javelin';
+/* can this blow take a part off? Edges that swing or tumble do; points, blunt weapons and hafts do not */
+export const severs = (w, k, haft) => {
+  const x = WEAPONS[w];
+  return (
+    !haft && x.dt !== 'blunt' && k !== 'stab' && !(k === 'slash' && x.y?.low) && !(k === 'throw' && flies(w))
+  );
+};
+/* what one arm can fight with */
+export const oneArm = (w) => !!WEAPONS[w].one && !WEAPONS[w].shield;
